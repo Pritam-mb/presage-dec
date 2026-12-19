@@ -24,8 +24,7 @@ export const bot = `<g stroke="#151617" stroke-width="4" fill="#fff">
 <path stroke="#fff" stroke-linecap="round" d="M0 -54v6m16 -6v6"/>
 <circle cx="-13" cy="-23" r="7"/><path d="M2 -25h9"/>
 <g id="feet"><circle cx="-10" cy="-8" r="8" fill="#222"/><circle cx="12" cy="-8" r="8" fill="#222"/></g></g>`;
-export const scene = `<svg viewBox="0 0 1400 660" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-label="A courier, hinged bridge and overhead counterweight">
-<defs>
+export const foundryBackdrop = `<defs>
 <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#fafaf8"/><stop offset=".55" stop-color="#dedfdb"/><stop offset="1" stop-color="white"/></linearGradient>
 <linearGradient id="fog" x2="0" y2="1"><stop stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>
 <pattern id="lines" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0v7" stroke="#fff" stroke-opacity=".22" stroke-width="2"/></pattern>
@@ -40,6 +39,9 @@ export const scene = `<svg viewBox="0 0 1400 660" preserveAspectRatio="none" xml
 <rect y="230" width="1400" height="450" fill="url(#fog)"/>
 <g stroke="#616361" fill="none"><path d="M-20 195Q220 550 510 320M-20 222Q220 550 510 320M1000 270Q1180 490 1430 145M1000 270Q1180 490 1430 180"/>
 <g id="birds">${repeat(8, (i) => `<path transform="translate(${800 + r(i) * 222} ${120 + r(i + 2) * 110}) scale(${0.4 + r(i)})" d="M-9 -4Q-3 -4 0 1Q3 -5 10 -6" stroke-width="1.7"/>`)}</g></g>
+`;
+export const scene = `<svg viewBox="0 0 1400 660" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-label="A courier, hinged bridge and overhead counterweight">
+${foundryBackdrop}
 <g fill="#191b1c">
 <path d="M1155 422V0h19v422m35 0V0h10v422M680 45h720v15H680zM680 0h720v7H680z"/>
 <path d="M680 5${"l30 42 30-42".repeat(12)}M1167 53${"l45 30-45 30".repeat(6)}M980 56l180 146M1220 150l180-100" stroke="#191b1c" stroke-width="5" fill="none"/>

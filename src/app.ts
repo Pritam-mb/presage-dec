@@ -668,7 +668,7 @@ function frame(ms: number) {
           ? "The loose pin let the weight fall again.<br>Rewind to the latch, secure it, then replay the crossing."
           : room.started
             ? "Get the courier across. Rewind to see what drops onto the bridge."
-            : "A worker is trapped above the press hall. Record yourself holding the valve, then ride the lift with your Echo.";
+            : "The bridge collapsed. Examine the wreckage, find what failed first, and change the accident before it traps a second worker.";
     const needsSignal = !won && !(decision && !locked);
     $("cue").textContent =
       !ready && needsSignal

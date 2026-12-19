@@ -1106,7 +1106,51 @@ button:active {
 #crusher-room footer{padding-block:4px 12px}
 #hall-lamp{position:absolute;top:8%;left:22%;width:1.4rem;height:1.4rem;border-radius:50%;background:#e4a044;box-shadow:0 0 22px #ffba67}
 #hall-steam{position:absolute;bottom:5%;left:59%;width:5%;height:34%;border-radius:50%;background:linear-gradient(0deg,transparent,#adc1b8,transparent);filter:blur(4px)}
-#proof-room{height:100%;display:flex;flex-direction:column}
-#proof-stage{position:relative;flex:1;min-height:145px;overflow:hidden;background:#16333d}
-#proof-room footer{padding:8px 4vw}#proof-room .tools{flex-wrap:wrap}
-#proof-room footer p{margin:.35em 0}#proof-plot{vertical-align:middle}#proof-readout{display:inline-block}
+/* The entrance uses the illustrated Foundry plate and its original paper action bar. */
+#landing section {max-width:min(49ch,88vw)}
+#landing #story {max-width:43ch}
+.foundry-launch {background:#fafaf8;padding:18px 4vw 24px;flex:none}
+.launch-rail {height:2px;background:linear-gradient(to right,#242625 0 1%,#d5d6d2 1% 100%);margin-bottom:14px}
+.launch-row {display:flex;align-items:center;justify-content:space-between;gap:16px}
+.launch-row h2 {font-size:clamp(25px,3vw,42px);margin:3px 0 0}
+#rooms-start {background:#171918;color:#fff}
+#proof-start {background:#fff;color:#202322}
+.hall-skyline {position:absolute;inset:0;height:100%;width:100%;pointer-events:none}
+#crusher-room {background:#fafaf8}
+#crusher-track {margin:0 4vw 2vh;border-bottom-color:#262828}
+#crusher-head {background:linear-gradient(90deg,#282a2a,#555854 40%,#252726);border-bottom:10px solid transparent;border-image:repeating-linear-gradient(55deg,#eee 0 8px,#262626 8px 16px) 10}
+#crusher-room footer {background:#fafaf8;border-top:1px solid #0002;padding:10px 4vw 16px}
+#crusher-room .crusher-brief {margin:1vh 4vw}
+#crusher-room .crusher-brief h2 {font-size:clamp(38px,5vw,72px)}
+#crusher-next {background:#172124;color:white}
+/* The 3D room uses the same full-bleed scene and overlaid HUD as The Echo. */
+#proof-room {position:relative;isolation:isolate;height:100%;min-height:0;color:#fcf6e8;background:#101b22}
+#proof-stage {position:absolute;inset:0;overflow:hidden}
+#proof-stage::after {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#081018a8,transparent 38%,transparent 67%,#071016a8),radial-gradient(ellipse at center,transparent 55%,#05121766)}
+#proof-room header {position:absolute;inset:0 0 auto;z-index:2;height:64px;background:linear-gradient(#081015eb,transparent);padding:0 3%}
+#proof-mode,#proof-goal {font:11px Plex,monospace;letter-spacing:.14em;color:#a2efee}
+.hall-caption {position:absolute;top:12%;left:3%;width:min(400px,65vw);text-shadow:0 2px 7px #000,0 1px 2px #000;pointer-events:none}
+.hall-caption h2 {font:normal clamp(38px,4.6vw,68px)/1 Ink,serif;letter-spacing:-.035em;margin:7px 0}
+.hall-caption p {font-size:12px;line-height:1.55;margin:0;max-width:42ch;color:#fff6dc}
+#proof-room footer {position:absolute;inset:auto 0 0;display:flex;flex-direction:column-reverse;align-items:stretch;gap:8px;padding:36px 3% 16px;background:linear-gradient(transparent,#08151be8 40%,#081218);max-height:42%;overflow:auto}
+#proof-room .tools {flex-wrap:wrap;gap:7px}
+#proof-room button,#proof-room summary {font:12px Plex,monospace;color:#f6faf9;background:#101b21d9;border:1px solid #efffff45;border-radius:30px;padding:8px 14px}
+#proof-room button:hover,#proof-room button:focus-visible,#proof-room summary:focus-visible {background:#baf5f3;color:#131f21;outline-color:white}
+#proof-room #proof-live,#proof-room #proof-pin:enabled,#proof-room #proof-arm:enabled {background:#ffce80;color:#182126}
+#proof-room #proof-pause {margin-left:auto}
+#proof-instruments {display:flex;align-items:center;gap:18px;border-bottom:1px solid #b6eeed68;padding-bottom:8px;font-size:11px}
+.proof-timing {display:grid;grid-template-columns:auto minmax(100px,220px) minmax(80px,160px);align-items:center;gap:12px}
+#proof-plot {background:#e7e5da;border-radius:3px;width:100%;height:30px}
+#proof-percent {color:#a2efee}
+#proof-room input {accent-color:#a2efee;max-width:100%}
+.proof-options {margin-left:auto}
+.proof-options summary {cursor:pointer}
+.proof-settings {padding:9px 0 1px}
+#proof-readout:empty {display:none}
+#proof-manual {margin-top:6px}
+#setup {max-height:88vh;overflow:auto;border-radius:18px;background:#fafaf8;color:#171b1a}
+#setup h2 {font-family:Ink,serif}
+@media(max-width:760px){.launch-row,.launch-row .tools,#proof-instruments{flex-wrap:wrap}.foundry-launch{padding-block:10px}.hall-caption{top:16%;width:74vw}.proof-timing{grid-template-columns:80px 100px 80px}.proof-options{margin-left:0}#proof-room footer{padding-top:20px}}
+.mission-extras{position:relative}
+.mission-extras summary{cursor:pointer;padding:10px 14px}
+.mission-extras>div{position:absolute;bottom:100%;right:0;z-index:3;padding:8px;display:grid;gap:6px;min-width:190px;background:#fafaf8;border:1px solid #ccc;border-radius:14px}

@@ -20,11 +20,11 @@ npm ci
 npm start
 ```
 
-The app opens in keyboard mode. No account, camera or Presage key is needed for this path. Choose **Play the rescue** to enter the press hall. The adventure requires WebGL 2. The Blender model ships in the repo.
+The app opens in keyboard mode. No account, camera or Presage key is needed for this path. Choose **Investigate the accident** to start The Fracture and continue through The Echo and The Paradox. Extras contains the short rescue and experimental Press Hall. The adventure requires WebGL 2. The Blender model ships in the repo.
 
 ## Press and flywheel proof
 
-From the title screen choose **Press and flywheel prototype**. Choose **Use live camera**, consent and calibrate as usual. Keep the face and upper chest in frame. Once back in the room, breathe naturally for several cycles while the game estimates your comfortable endpoints. The position of the press follows chest position. The flywheel follows the exhale. **Practice** uses a labeled simulated curve and offers a manual position slider.
+From the title screen choose **Extras ? Try the 3D Press Hall**. Choose **Use live camera**, consent and calibrate as usual. Keep the face and upper chest in frame. Once back in the room, breathe naturally for several cycles while the game estimates your comfortable endpoints. The position of the press follows chest position. The flywheel follows the exhale. **Practice** uses a labeled simulated curve and offers a manual position slider.
 
 At the valve press E to pin a completed exhale, walk to the lift with D and press Space to arm. The next detected inhale drives the press while the wheel plays the captured curve over 55% of typical inhale duration. Only overlapping wheel and upward press travel inside a catch earns progress. Move the delay marker after a miss. Wide teeth expands the engagement window. R discards the current attempt and preserves the last locked catch. Esc pauses. The room keeps curves in memory and clears them on exit or mode change.
 

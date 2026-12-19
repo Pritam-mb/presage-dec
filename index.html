@@ -25,8 +25,7 @@
           TIMEFOLD</b
         >
         <div class="tools">
-          <button id="ad-start" hidden>Investigate the accident</button
-          ><button id="sound" aria-pressed="true">Sound on</button
+          <button id="sound" aria-pressed="true">Sound on</button
           ><button id="motion">Motion on</button
           ><button id="help" aria-label="How to play">?</button
           ><button id="reset">↻ Reset</button>
@@ -45,11 +44,11 @@
           <small>THE FOUNDRY &nbsp; / &nbsp; RESCUE MISSION</small>
           <h1>One Breath <i>Back</i></h1>
           <p id="story">
-            A worker is trapped above the press hall. Record yourself holding the valve, then ride the lift with your Echo.
+            The bridge collapsed. Examine the wreckage, find what failed first, and change the accident before it traps a second worker.
           </p>
           <button id="shift-start" hidden>Play Aftershift</button>
           <button id="ferry-start" hidden>Bring them home</button>
-          <button id="rooms-start">Play the rescue</button> <button id="proof-start">Press and flywheel prototype</button>
+          
         </section>
         <div id="stamp">Ⅱ &nbsp; PAUSED</div>
         <div id="meter" hidden>
@@ -93,6 +92,12 @@
           </div>
         </div>
       </footer>
+      <nav class="foundry-launch" aria-label="Choose a rescue">
+        <div class="launch-rail" aria-hidden="true"></div>
+        <div class="launch-row"><div><small>CHAPTER I</small><h2>The Fracture</h2></div>
+          <div class="tools"><details class="mission-extras"><summary>Extras</summary><div><button id="rooms-start">Short rescue</button><button id="proof-start">Try the 3D Press Hall</button></div></details>
+          <button id="ad-start">Investigate the accident</button></div></div>
+      </nav>
     </div>
 
     <div id="aftershift" hidden>
@@ -112,12 +117,41 @@
         <button id="ferry-return">Rewind time</button><button id="ferry-retry">Record a new route</button>
       </div></footer>
     </div>
-    <div id="proof-room" hidden><header><b>THE PRESS HALL</b><output id="proof-mode"></output><button id="proof-exit">Exit</button></header>
-<div id="proof-stage"></div><footer><div id="proof-readout"></div><canvas width="320" height="64" id="proof-plot" aria-label="Press opening and dashed Echo motion across an inhale"></canvas>
-<p id="proof-msg" role="status"></p><div class="tools"><button id="proof-live">Use live camera</button><button id="proof-practice">Practice</button><button id="proof-walk">Walk to lift</button><button id="proof-pin">Pin exhale (E)</button><button id="proof-arm">Arm clutch (Space)</button><button id="proof-pause">Pause</button><button id="proof-reset">Return to catch</button></div>
-<label>Echo delay <input id="proof-delay" type="range" min="0" max="65" value="10"></label> <label><input id="proof-wide" type="checkbox"> Wide teeth</label>
-<label id="proof-manual" hidden>Practice position <input id="proof-scrub" type="range" min="0" max="100"><button id="proof-loop">Resume loop</button></label></footer></div>
-<div id="crusher-room" hidden>
+    <div id="proof-room" hidden>
+      <header>        <b
+          ><svg viewBox="0 0 40 24" width="38" aria-hidden="true">
+            <path
+              d="M1 12H8L12 5L17 21L23 2L28 17L32 12H39"
+              stroke="currentColor"
+              stroke-width="2.5"
+              fill="none"
+            />
+          </svg>
+          TIMEFOLD</b
+        >
+<div class="tools"><output id="proof-mode">Camera off</output><button id="proof-exit">Exit</button></div></header>
+      <div id="proof-stage"></div>
+      <div class="hall-caption"><small id="proof-goal">Rescue the worker</small><h2>The Press Hall</h2><p id="proof-msg" role="status"></p></div>
+      <footer>
+        <div class="proof-actions">
+          <div class="tools">
+            <button id="proof-live">Play with camera</button><button id="proof-practice">Practice without camera</button>
+            <button id="proof-pin">Pin exhale (E)</button><button id="proof-walk">Walk to lift</button><button id="proof-arm">Arm clutch (Space)</button>
+            <button id="proof-pause">Pause</button><button id="proof-reset">Retry catch</button>
+          </div>
+        </div>
+        <div id="proof-instruments" hidden>
+          <div id="proof-readout"></div>
+          <div class="proof-timing"><label for="proof-delay">Echo timing <output id="proof-percent">10%</output></label>
+            <canvas width="320" height="64" id="proof-plot" aria-label="Solid press opening and dashed Echo motion"></canvas>
+            <input id="proof-delay" type="range" min="0" max="65" value="10">
+          </div>
+          <details class="proof-options"><summary>Adjust controls</summary><div class="proof-settings"><label><input id="proof-wide" type="checkbox"> Wide teeth</label>
+          <div id="proof-manual" hidden><label for="proof-scrub">Practice position</label><input id="proof-scrub" type="range" min="0" max="100"><button id="proof-loop">Resume loop</button></div></div></details>
+        </div>
+      </footer>
+    </div>
+    <div id="crusher-room" hidden>
       <header><b>THE FOUNDRY</b><div class="tools">
         <button id="crusher-camera">Use breath</button><button id="crusher-exit">Exit</button>
       </div></header>
@@ -128,7 +162,7 @@
         <span id="hall-lamp" aria-hidden="true"></span><span id="hall-steam" aria-hidden="true"></span><span id="hall-valve">VALVE</span><div id="hall-platform"></div><div id="hall-echo" hidden></div><div id="crusher-robot"></div><div class="crusher-door">LIFT</div>
       </div>
       <footer><label>Foundry air <meter id="hall-air" min="0" max="100" value="100"></meter></label> <canvas id="hall-graph" width="220" height="44" aria-label="Input and Echo traces"></canvas><canvas id="hall-card" width="600" height="210" hidden></canvas><button id="hall-export" hidden>Save run PNG</button><div id="crusher-readout"><output id="crusher-status"></output></div>
-        <div class="tools"><button id="hall-back">Rewind (?)</button><button id="crusher-dial">Advance (?)</button><button id="crusher-park">Freeze (Space)</button>
+        <div class="tools"><button id="hall-back">Rewind (&larr;)</button><button id="crusher-dial">Advance (&rarr;)</button><button id="crusher-park">Freeze (Space)</button>
         <button id="hall-record">Hold to record (F)</button><button id="hall-drop">Drop Echo (G)</button><button id="crusher-walk">Walk right</button><button id="crusher-reset">Retry (R)</button>
         <button id="crusher-next" hidden>Enter the Echo lift</button></div></footer>
     </div>

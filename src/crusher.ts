@@ -1,5 +1,5 @@
 import { HallClock, type HallSample } from "./hall-clock.ts";
-import { bot } from "./world.ts";
+import { bot, foundryBackdrop } from "./world.ts";
 import type { Signal } from "./signal.ts";
 import type { Sound } from "./audio.ts";
 const el = (id: string) => document.getElementById(id)!;
@@ -29,6 +29,9 @@ export function installCrusher(
     rewinds = 0,
     usedCamera = false;
   const keys = new Set<string>();
+  // Namespace the reused artwork so each room owns its SVG paint references.
+  const backdrop = foundryBackdrop.replace(/id="([^"]+)"/g, 'id="hall-bg-$1"').replace(/(href="|url\()#/g, '$1#hall-bg-');
+  el("crusher-track").insertAdjacentHTML("afterbegin", '<svg class="hall-skyline" viewBox="0 0 1400 660" preserveAspectRatio="none" aria-hidden="true">'+backdrop+'</svg>');
   const sprite =
     '<svg viewBox="-34 -90 70 93" preserveAspectRatio="xMidYMax meet" aria-hidden="true">' +
     bot.replace('id="feet"', "") +

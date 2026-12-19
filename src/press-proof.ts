@@ -222,24 +222,39 @@ export function installPressProof(
         ms: game.z * 4000,
         dt,
       });
+      const choosing = mode === "choose";
+      const finished = game.tooth === 2;
+      const showControls = !choosing && !finished;
+      el("goal").textContent = choosing ? "Rescue the worker" : finished ? "Worker rescued" : game.tooth ? "Upper catch / 1 of 2 locked" : "Lower catch / 0 of 2 locked";
+      el("percent").textContent = slider.value + "%";
+      el("instruments").hidden = !showControls;
+      el("live").hidden = !choosing && !(paused && mode === "practice");
+      el("practice").hidden = !choosing && !(mode === "live" && (paused || lost));
+      el("walk").hidden = !showControls || !game.pinned.length || paused;
+      el("pin").hidden = !showControls || x >= 310 || paused;
+      el("arm").hidden = !showControls || x <= 730 || paused;
+      el("pause").hidden = !showControls;
+      el("reset").hidden = !showControls || !paused;
+      if (!showControls) el("manual").hidden = true;
       el("walk").textContent =
         target === 250 ? "Walk to lift" : "Walk to valve";
       el("pause").textContent = paused ? "Resume" : "Pause";
-      el("manual").hidden = mode !== "practice";
+      el("manual").hidden = mode !== "practice" || !showControls;
       el("mode").textContent =
         mode === "practice"
           ? "PRACTICE · SIMULATED"
           : mode === "live"
             ? "LIVE · CAMERA"
             : "Camera off";
-      el("msg").textContent =
+      const message =
         mode === "choose"
-          ? "Choose Live or Practice."
+          ? "Leave your exhale turning the valve, then raise the press with your next inhale."
           : paused
             ? "Paused."
             : lost
               ? "Waiting for fresh chest samples."
-              : game.status;
+              : mode === "practice" && !game.calibrated ? "Recording the practice loop. Pin the glow when it is ready." : game.status;
+      if (el("msg").textContent !== message) el("msg").textContent = message;
       slider.disabled = game.running;
       (el("arm") as HTMLButtonElement).disabled =
         x < 730 || !game.pinned.length || paused || lost || game.tooth >= 2;

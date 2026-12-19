@@ -1,7 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import type { RobotPoseState } from "./robot3d.ts";
+import { createRobot3D, type RobotPoseState } from "./robot3d.ts";
 let template: Promise<T.Group> | undefined;
 export function courier(echo: boolean) {
   const root = new T.Group();
@@ -81,6 +81,9 @@ export function courier(echo: boolean) {
     })
     .catch(() => {
       root.userData.failed = true;
+      const fallback = createRobot3D(echo);
+      root.add(fallback.root);
+      animate = (_ms, state) => { root.rotation.y = state.facing * 0.41; };
     });
   return {
     root,
