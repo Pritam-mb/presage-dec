@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'"
+    />
+    <title>One Breath Back</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="dist/app.js"></script>
+  </head>
+  <body>
+    <div id="landing">
+      <header>
+        <b
+          ><svg viewBox="0 0 40 24" width="38" aria-hidden="true">
+            <path
+              d="M1 12H8L12 5L17 21L23 2L28 17L32 12H39"
+              stroke="currentColor"
+              stroke-width="2.5"
+              fill="none"
+            />
+          </svg>
+          TIMEFOLD</b
+        >
+        <div class="tools">
+          <button id="ad-start" hidden>Investigate the accident</button
+          ><button id="sound" aria-pressed="true">Sound on</button
+          ><button id="motion">Motion on</button
+          ><button id="help" aria-label="How to play">?</button
+          ><button id="reset">↻ Reset</button>
+        </div>
+      </header>
+      <main>
+        <div id="scene"></div>
+        <button id="pinHit" aria-label="Secure the loose pin" hidden>
+          <span>Lock latch</span>
+        </button>
+        <button id="courier" aria-label="Check on the courier">
+          <span id="bubble">Can you turn back time?</span>
+        </button>
+        <div id="clock" aria-hidden="true">04.80 s</div>
+        <section>
+          <small>THE FOUNDRY &nbsp; / &nbsp; RESCUE MISSION</small>
+          <h1>One Breath <i>Back</i></h1>
+          <p id="story">
+            A worker is trapped above the press hall. Record yourself holding the valve, then ride the lift with your Echo.
+          </p>
+          <button id="shift-start" hidden>Play Aftershift</button>
+          <button id="ferry-start" hidden>Bring them home</button>
+          <button id="rooms-start">Play the rescue</button> <button id="proof-start">Press and flywheel prototype</button>
+        </section>
+        <div id="stamp">Ⅱ &nbsp; PAUSED</div>
+        <div id="meter" hidden>
+          <canvas width="160" height="40"></canvas><span></span
+          ><button id="adjust">Recalibrate</button
+          ><button id="stop">Use keyboard</button>
+        </div>
+      </main>
+      <footer>
+        <div id="rail">
+          <input
+            id="scrub"
+            type="range"
+            min="0"
+            max="4800"
+            step="10"
+            value="4800"
+            aria-label="Inspect time in milliseconds"
+            hidden
+          />
+          <div id="fill"></div>
+          <div id="needle"></div>
+        </div>
+        <div class="labels">
+          <span>0.00 s &nbsp; / &nbsp; LATCH</span
+          ><span>2.11 s &nbsp; / &nbsp; IMPACT</span
+          ><span>4.80 s &nbsp; / &nbsp; CROSSING</span>
+        </div>
+        <div class="controls">
+          <div>
+            <small id="mode">KEYBOARD · CAMERA OFF</small>
+            <h2 id="cue" aria-live="polite"></h2>
+          </div>
+          <div class="tools">
+            <button id="compare" hidden>Compare paths</button>
+            <button id="branch" hidden>Show collapse</button>
+            <button id="next-story" hidden>Continue Story →</button>
+            <button id="camera">◉ &nbsp; Use breath</button
+            ><button id="skip" hidden>Replay loose →</button
+            ><button id="action"></button>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <div id="aftershift" hidden>
+      <header><b>AFTERSHIFT</b><div class="tools"><button id="shift-camera">Use breath</button><button id="shift-exit">Exit</button></div></header>
+      <div class="shift-heading"><small id="shift-status"></small><h2>West Station</h2><p id="shift-hint" role="status"></p></div>
+      <canvas id="shift-city" width="800" height="360" tabindex="0" aria-label="Side-scrolling rooftop crossing. Arrow keys run, Space jumps and E shifts the city."></canvas>
+      <footer><div id="shift-readout"></div><div class="tools"><button id="shift-left" aria-label="Run left">←</button><button id="shift-right" aria-label="Run right">→</button>
+      <button id="shift-jump">Jump</button><button id="shift-world">Shift city (E)</button><button id="shift-retry">Retry checkpoint</button><button id="shift-replay" hidden>Run another route</button></div></footer>
+    </div>
+    <div id="ferry-room" hidden>
+      <header><b>ONE BREATH BACK</b><div class="tools"><button id="ferry-camera">Use breath</button><button id="ferry-exit">Exit</button></div></header>
+      <div class="crusher-brief"><h2>Bring them home.</h2><p id="ferry-hint" role="status"></p></div>
+      <div id="ferry-scene" aria-label="Home and the ferry on the left. Pip waits at the lower dock. Kit waits at the upper dock."></div>
+      <footer><div id="ferry-readout"><output id="ferry-status"></output></div><div class="tools">
+        <button id="ferry-sail">Stand on ferry switch</button><button id="ferry-hoist">Stand on hoist switch</button>
+        <button id="ferry-board">Board at home</button><button id="ferry-clock">Advance time</button>
+        <button id="ferry-return">Rewind time</button><button id="ferry-retry">Record a new route</button>
+      </div></footer>
+    </div>
+    <div id="proof-room" hidden><header><b>THE PRESS HALL</b><output id="proof-mode"></output><button id="proof-exit">Exit</button></header>
+<div id="proof-stage"></div><footer><div id="proof-readout"></div><canvas width="320" height="64" id="proof-plot" aria-label="Press opening and dashed Echo motion across an inhale"></canvas>
+<p id="proof-msg" role="status"></p><div class="tools"><button id="proof-live">Use live camera</button><button id="proof-practice">Practice</button><button id="proof-walk">Walk to lift</button><button id="proof-pin">Pin exhale (E)</button><button id="proof-arm">Arm clutch (Space)</button><button id="proof-pause">Pause</button><button id="proof-reset">Return to catch</button></div>
+<label>Echo delay <input id="proof-delay" type="range" min="0" max="65" value="10"></label> <label><input id="proof-wide" type="checkbox"> Wide teeth</label>
+<label id="proof-manual" hidden>Practice position <input id="proof-scrub" type="range" min="0" max="100"><button id="proof-loop">Resume loop</button></label></footer></div>
+<div id="crusher-room" hidden>
+      <header><b>THE FOUNDRY</b><div class="tools">
+        <button id="crusher-camera">Use breath</button><button id="crusher-exit">Exit</button>
+      </div></header>
+      <div class="crusher-brief"><small>PRESS HALL</small><h2>Reach the lift.</h2>
+        <p id="crusher-hint" role="status"></p></div>
+      <div id="crusher-track" aria-label="Courier left of a hydraulic press, lift at the far right">
+        <div class="crusher-rail"></div><div id="crusher-head"></div>
+        <span id="hall-lamp" aria-hidden="true"></span><span id="hall-steam" aria-hidden="true"></span><span id="hall-valve">VALVE</span><div id="hall-platform"></div><div id="hall-echo" hidden></div><div id="crusher-robot"></div><div class="crusher-door">LIFT</div>
+      </div>
+      <footer><label>Foundry air <meter id="hall-air" min="0" max="100" value="100"></meter></label> <canvas id="hall-graph" width="220" height="44" aria-label="Input and Echo traces"></canvas><canvas id="hall-card" width="600" height="210" hidden></canvas><button id="hall-export" hidden>Save run PNG</button><div id="crusher-readout"><output id="crusher-status"></output></div>
+        <div class="tools"><button id="hall-back">Rewind (?)</button><button id="crusher-dial">Advance (?)</button><button id="crusher-park">Freeze (Space)</button>
+        <button id="hall-record">Hold to record (F)</button><button id="hall-drop">Drop Echo (G)</button><button id="crusher-walk">Walk right</button><button id="crusher-reset">Retry (R)</button>
+        <button id="crusher-next" hidden>Enter the Echo lift</button></div></footer>
+    </div>
+    <!-- 3-CHAPTER STORY MODE (MATCHING TIMEFOLD LIGHT AESTHETIC) -->
+    <div id="expedition" hidden>
+      <header class="ad-top">
+        <b
+          ><svg viewBox="0 0 40 24" width="38" aria-hidden="true">
+            <path
+              d="M1 12H8L12 5L17 21L23 2L28 17L32 12H39"
+              stroke="currentColor"
+              stroke-width="2.5"
+              fill="none"
+            />
+          </svg>
+          TIMEFOLD</b
+        >
+        <div class="tools">
+          <button id="ad-stop" hidden>Stop camera</button
+          ><button id="ad-camera">◉ &nbsp; Use breath</button>
+          <button id="ad-lens" aria-pressed="false">Lens</button>
+          <button id="btn-notebook">Notebook</button>
+          <button id="ad-settings">Settings</button
+          ><button id="ad-exit">Exit</button>
+        </div>
+      </header>
+
+      <div id="ad-stage">
+        <div id="echo-view">ECHO &nbsp; / &nbsp; BYPASS OPEN</div>
+        <output id="ad-clock"></output>
+      </div>
+
+      <section class="ad-overlay-title">
+        <small id="chapter">CHAPTER I</small>
+        <h2 id="chapter-title">The Fracture</h2>
+        <strong id="ad-objective"></strong>
+        <p id="ad-message" role="status"></p>
+      </section>
+
+      <div class="ad-footer">
+        <div id="ad-rail">
+          <div id="ad-echo-span" hidden></div>
+          <div id="ad-rail-fill"></div>
+          <div id="ad-rail-needle"></div>
+        </div>
+        <div class="labels">
+          <span>0.00 s &nbsp; / &nbsp; LATCH</span
+          ><span>2.11 s &nbsp; / &nbsp; IMPACT</span
+          ><span>4.80 s &nbsp; / &nbsp; CROSSING</span>
+        </div>
+        <div class="ad-controls-row" id="ad-controls">
+          <div class="tools" id="local-controls" hidden>
+            <button id="lift">1 · Lift</button
+            ><button id="press">2 · Press</button>
+          </div>
+          <div class="tools" id="travel">
+            <button id="walk-left" aria-label="Walk left">←</button>
+            <button id="walk-right" aria-label="Walk right">→</button>
+            <button id="climb">Climb</button>
+            <button id="interact">Inspect</button>
+          </div>
+          <div class="tools">
+            <button id="ad-back">◀ Rewind</button>
+            <button id="ad-pause">❚❚ Hold</button>
+            <button id="ad-forward">Advance ▶</button>
+            <button id="record-echo" hidden>Record Echo</button>
+          </div>
+        </div>
+        <p id="ad-instructions">
+          Walk with A/D or arrows · W climbs at a ladder · E or click a station
+          to inspect
+        </p>
+      </div>
+
+      <div id="ending" hidden>
+        <small>THE PARADOX RESOLVED</small>
+        <h2>Three Histories</h2>
+        <canvas
+          id="finale-view"
+          aria-label="Three histories on one clock"
+        ></canvas>
+        <div id="histories">
+          <figure>01 · Original disaster</figure>
+          <figure>02 · Bridge repaired</figure>
+          <figure>03 · Both rescued</figure>
+        </div>
+        <div class="tools ending-tools">
+          <label
+            >Compare histories
+            <input id="end-time" type="range" min="0" max="1000" value="0" />
+          </label>
+          <button id="end-play">Pause replay</button>
+          <button id="replay-rescue">Replay the rescue</button>
+          <button id="ad-restart" hidden>New investigation</button>
+        </div>
+      </div>
+    </div>
+
+    <dialog id="ad-options">
+      <small>TIMEFOLD / PAUSED</small>
+      <h2>Workshop settings</h2>
+      <p>
+        Story needs two clues. Standard needs three. Expert also narrows the
+        Echo interval.
+      </p>
+      <label class="diff-label"
+        >Difficulty
+        <select id="difficulty">
+          <option>Story</option>
+          <option selected>Standard</option>
+          <option>Expert</option>
+        </select>
+      </label>
+      <div class="ad-tools">
+        <button id="ad-quality" title="Rendering quality">Quality · High</button
+        ><button id="ad-mute">Sound</button
+        ><button id="ad-motion">Motion</button>
+      </div>
+      <p>
+        Q rewinds, S holds and R advances. With the camera on, choose a
+        direction and breathe in and out for each step. Local time affects only
+        the selected machine.
+      </p>
+      <form method="dialog"><button>Return to game</button></form>
+    </dialog>
+    <dialog id="notebook-dialog">
+      <div class="ad-head">
+        <div>
+          <small>FIELD NOTES &nbsp; / &nbsp; CAUSALITY</small>
+          <h2>Investigation Notebook</h2>
+        </div>
+        <button id="close-notebook">Close</button>
+      </div>
+      <ul id="ad-book"></ul>
+    </dialog>
+
+    <dialog id="machine-dialog">
+      <div class="ad-head">
+        <div>
+          <small>3D CLOSE-UP INSPECTION</small>
+          <h2 id="machine-title"></h2>
+        </div>
+        <button id="leave-model">Return to foundry</button>
+      </div>
+      <canvas
+        id="model"
+        width="550"
+        height="240"
+        tabindex="0"
+        aria-label="Mechanical model. Drag or press left and right to orbit, scroll or use plus and minus to zoom."
+      ></canvas>
+      <p id="model-part-label"></p>
+      <div class="ad-tools">
+        <label
+          >Inspect world time
+          <input id="model-time" type="range" min="0" max="1000" />
+        </label>
+        <output id="model-clock"></output>
+      </div>
+      <div class="ad-tools">
+        <button id="rotate">Rotate</button>
+        <button id="cover">Remove cover</button>
+        <button id="sample-clue">Examine detail</button>
+      </div>
+      <p id="clue-result" role="status"></p>
+      <div class="ad-tools">
+        <button id="commit-fix">Repair this part</button>
+        <button id="route-relief">Route to relief bus</button>
+        <button id="route-main">Route to main bus</button>
+      </div>
+    </dialog>
+
+    <dialog id="guide">
+      <small>FIELD NOTES &nbsp; / &nbsp; 01</small>
+      <h2>How to play</h2>
+      <p>
+        Press Space to rewind. Watch what rises from the gap. At the pause,
+        press Space to slide the pin into place, then Space again to replay. Use
+        → at the fork to see the original collapse. Click
+        <strong>Investigate the accident</strong>
+        to play all three chapters (The Fracture, The Echo, The Paradox) with 3D
+        mechanism inspection and a 3-history finale.
+      </p>
+      <p>
+        In breath mode, enter the room to arm rewind, inhale to rewind, lock the
+        latch, press Space to arm replay, then exhale. Breathe normally between
+        moves. R resets the room.
+      </p>
+      <form method="dialog"><button>Got it</button></form>
+    </dialog>
+
+    <dialog id="setup">
+      <small>SMARTSPECTRA &nbsp; / &nbsp; OPTIONAL</small>
+      <h2>Play with your breath</h2>
+      <p>
+        Sit in even light facing a window or lamp with your face and upper chest
+        in view. Allow about 30 seconds for warm-up, then mark one inhale and
+        one exhale.
+      </p>
+      <p>
+        SmartSpectra processes video locally and uses authenticated Presage
+        services. Telemetry is off and no video is saved to disk.
+      </p>
+      <label id="key-entry"
+        >Presage API key
+        <input
+          id="presage-key"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          aria-describedby="key-help"
+        />
+        <small id="key-help"
+          >For this session only. Leave blank to use your .env key.</small
+        >
+      </label>
+      <label id="source-entry"
+        >Camera
+        <select id="camera-source">
+          <option value="builtin" selected>Built-in / USB Webcam</option>
+          <option value="iriun">Iriun Webcam (phone)</option>
+          <option value="default">System default</option>
+        </select>
+      </label>
+      <div id="framing" hidden>
+        <video autoplay muted playsinline hidden></video><span>● CAMERA ON</span
+        ><strong id="direction" aria-hidden="true"></strong>
+      </div>
+      <div id="steps" hidden>
+        <span>01 Frame</span><span>02 Stabilize</span><span>03 Label</span
+        ><span>04 Play</span>
+      </div>
+      <progress
+        aria-label="Signal warm-up"
+        id="progress"
+        max="30"
+        value="0"
+        hidden
+      ></progress>
+      <p id="status" role="status"></p>
+      <details id="sensor-details">
+        <summary>Live signal diagnostics</summary>
+        <div id="stats" hidden></div>
+      </details>
+      <details id="trial-panel">
+        <summary>Test breath timing</summary>
+        <p>
+          Compare Breath-Cycle Shuttle against Position Scrub in memory and mark
+          ten natural breath cycles.
+        </p>
+        <p>Optional local ML experiment: the export includes waveform features and your manual onset marks. Mark each change as you feel it, without following the detector.</p><label>Compare a local model <input type="file" id="trial-model" accept=".json"></label><output id="model-load-status"></output>
+        <button id="trial-start">Start local trial</button>
+        <button id="trial-in" hidden>Mark inhale onset</button>
+        <button id="trial-out" hidden>Mark exhale onset</button>
+        <button id="trial-save" hidden>Save trial JSON</button>
+        <button id="trial-clear" hidden>Discard trial</button>
+        <div id="trial-mappings" hidden>
+          <label
+            >Shuttle direction
+            <select id="shuttle-mode">
+              <option value="rewind">Rewind</option>
+              <option value="advance">Advance</option>
+              <option value="hold">Hold</option>
+            </select>
+          </label>
+          <label
+            >Time Shuttle
+            <meter id="trial-shuttle" min="0" max="1" value="1"></meter>
+          </label>
+          <label
+            >Position Scrub
+            <meter id="trial-scrub" min="0.34" max="0.54" value="0.44"></meter>
+          </label>
+        </div>
+        <output id="trial-count"></output>
+      </details>
+      <div class="tools">
+        <button id="cancel">Play with keyboard</button
+        ><button id="start">Allow camera</button
+        ><button id="mark" hidden></button
+        ><button id="retry" hidden>Retry</button
+        ><button id="enter" hidden>Enter &amp; arm rewind</button>
+      </div>
+    </dialog>
+  </body>
+</html>

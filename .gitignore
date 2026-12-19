@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env*
+.DS_Store
+*.log
+
+timefold-trial-*.json
+ml/private/
+ml/__pycache__/
