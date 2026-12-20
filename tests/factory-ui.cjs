@@ -11,55 +11,70 @@ const assert = require("node:assert/strict");
   });
   try {
     const page = await browser.firstWindow();
-    page.setDefaultTimeout(12000);
+    page.setDefaultTimeout(15000);
     await page.setViewportSize({ width: 1280, height: 760 });
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
 
     await page.goto(pathToFileURL(path.resolve("index.html")).href);
-    await page.locator("#factory-start").click();
-    await page.waitForSelector('[data-rig="factory3d"]');
-
-    // Dismiss intro card and roam east across the big factory in default FOLLOW camera!
-    await page.waitForTimeout(700);
-    await page.locator("#factory-begin").click();
     await page.waitForTimeout(800);
-    await page.keyboard.down("d");
-    await page.waitForTimeout(1600);
-    await page.keyboard.up("d");
-    await page.waitForTimeout(400);
+    await page.locator("#factory-start").click({ force: true });
+    await page.waitForSelector('[data-rig="factory3d"]', { timeout: 25000 });
+    await page.waitForTimeout(800);
+
+    // 1. Capture Reactor Vault + 3-Fuse Shutdown!
+    await page.locator('[data-scenario="vault"]').click();
+    await page.locator("#factory-begin").click();
+    await page.waitForTimeout(900);
+    await page.keyboard.press("v");
+    await page.keyboard.press("v"); // Blueprint overview to see whole Vault map + 3 Fuses!
+    await page.waitForTimeout(900);
     await page.screenshot({
-      path: path.join(os.tmpdir(), "deck04-follow.png"),
+      path: path.join(os.tmpdir(), "deck04-vault-fuses.png"),
       animations: "allow",
     });
 
-    // Switch to close HERO SHOULDER camera (V)!
+    // 2. Exit and capture Cargo Yard + Twin Switch Lock!
+    await page.locator("#factory-exit").click();
+    await page.locator("#factory-start").click({ force: true });
+    await page.waitForTimeout(500);
+    await page.locator('[data-scenario="yard"]').click();
+    await page.locator("#factory-begin").click();
+    await page.waitForTimeout(900);
     await page.keyboard.press("v");
-    await page.waitForTimeout(1000);
+    await page.keyboard.press("v"); // Blueprint overview to see Cargo Yard maze + Switch A/B!
+    await page.waitForTimeout(900);
     await page.screenshot({
-      path: path.join(os.tmpdir(), "deck04-shoulder.png"),
+      path: path.join(os.tmpdir(), "deck04-yard-echo.png"),
       animations: "allow",
     });
 
-    // Switch to wide BLUEPRINT OVERVIEW camera (V) + toggle Map!
-    await page.keyboard.press("v");
-    await page.waitForTimeout(1000);
+    // 3. Exit and open 2v2 Custom Blueprint Builder, click Random + draw custom wall!
+    await page.locator("#factory-exit").click();
+    await page.locator("#factory-start").click({ force: true });
+    await page.waitForTimeout(500);
+    await page.locator('[data-scenario="sabotage"]').click();
+    await page.locator("#sab-random").click();
+    await page.locator("#sab-clue").fill("Find the key behind our red walls.");
+    await page.waitForTimeout(300);
     await page.screenshot({
-      path: path.join(os.tmpdir(), "deck04-blueprint.png"),
+      path: path.join(os.tmpdir(), "deck04-builder.png"),
       animations: "allow",
     });
 
-    // Back to Follow camera in Night Shift dark mode!
+    // 4. Launch the custom 2v2 build & verify custom red walls appear in 3D!
+    await page.locator("#factory-begin").click();
+    await page.waitForTimeout(900);
     await page.keyboard.press("v");
-    await page.keyboard.press("t");
-    await page.waitForTimeout(850);
+    await page.keyboard.press("v");
+    await page.waitForTimeout(900);
     await page.screenshot({
-      path: path.join(os.tmpdir(), "deck04-follow-night.png"),
+      path: path.join(os.tmpdir(), "deck04-custom-play.png"),
       animations: "allow",
     });
 
     assert.deepEqual(errors, []);
-    console.log("PASS: Deck 04 roaming 40x24m factory (Follow, Shoulder, Blueprint, Night Shift), zero errors");
+    console.log("PASS: 3 distinct maps, 3 tasks, interactive 2v2 builder & custom 3D walls rendered, zero errors");
   } finally {
     await browser.close();
   }

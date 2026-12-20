@@ -1,4 +1,4 @@
-﻿@font-face {
+@font-face {
   font-family: Plex;
   src: url(node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2);
 }
@@ -1664,4 +1664,91 @@ button:active {
   width: 96px;
   height: 20px;
   border-bottom: 1px solid var(--rule);
+}
+
+/* Scenario Tabs & 2v2 Sabotage Setup Card */
+.scenario-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 16px;
+}
+.scenario-tabs button[aria-pressed="true"] {
+  background: var(--ink) !important;
+  color: var(--paper) !important;
+  border-color: var(--ink) !important;
+}
+#sabotage-setup {
+  background: var(--paper-ui);
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin: 0 0 18px;
+  max-width: 520px;
+  display: grid;
+  gap: 10px;
+}
+#sabotage-setup[hidden] {
+  display: none;
+}
+#sabotage-setup small {
+  font: 600 9px/1 Plex, monospace;
+  letter-spacing: 0.16em;
+  color: var(--heat);
+}
+.sabotage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+#sabotage-setup label {
+  display: grid;
+  gap: 4px;
+  font: 10px/1.2 Plex, monospace;
+  color: var(--ink-soft);
+}
+#sabotage-setup select,
+#sabotage-setup input {
+  font: 12px/1.2 Plex, monospace;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 7px 8px;
+}
+.sab-clue-row {
+  grid-column: 1 / -1;
+}
+.sab-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+#sab-score {
+  font: 600 10px/1 Plex, monospace;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+.sab-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.sab-tools button {
+  padding: 5px 10px !important;
+  font-size: 10px !important;
+}
+.sab-tools button[aria-pressed="true"] {
+  background: var(--ink) !important;
+  color: var(--paper) !important;
+  border-color: var(--ink) !important;
+}
+#sab-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  cursor: crosshair;
 }

@@ -139,7 +139,8 @@
       <aside id="factory-help" hidden>
         <small>FIELD CONTROLS</small>
         <dl>
-          <dt>WASD / Arrows</dt><dd>Walk the floor &amp; push crates</dd>
+          <dt>WASD / Arrows</dt><dd>Move relative to camera &amp; push crates</dd>
+          <dt>Drag / J &amp; L</dt><dd>Rotate camera 360° around player (0 resets)</dd>
           <dt>E</dt><dd>Flip switches &amp; climb yellow ladders</dd>
           <dt>R</dt><dd>Record Echo, then press R to rewind</dd>
           <dt>Q (hold)</dt><dd>Rewind time (or Inhale with camera)</dd>
@@ -152,12 +153,65 @@
       <div id="factory-prompt" hidden></div>
 
       <section id="factory-intro" aria-label="Shift introduction">
-        <small>PLATE 04 &nbsp; / &nbsp; THE FOUNDRY</small>
+        <small id="factory-intro-kicker">PLATE 04 &nbsp; / &nbsp; THE FOUNDRY</small>
         <h2>One Breath <em>Back</em></h2>
-        <p>
+        <p id="factory-intro-copy">
           A boiler climbs toward overload. A worker waits behind steel.<br />
-          Rewind the shift—and cooperate with your past self.
+          Roam the deck, rotate to spy the cage, and cooperate with your past self.
         </p>
+        <div class="scenario-tabs" role="tablist" aria-label="Choose scenario">
+          <button type="button" data-scenario="boiler" aria-pressed="true">I · Clockwork Foundry</button>
+          <button type="button" data-scenario="vault" aria-pressed="false">II · Auto Garage</button>
+          <button type="button" data-scenario="yard" aria-pressed="false">III · Windmill Farm</button>
+          <button type="button" data-scenario="sabotage" aria-pressed="false">2v2 · Custom Builder</button>
+        </div>
+        <div id="sabotage-setup" hidden>
+          <div class="sab-head">
+            <small>TEAM A · SABOTEURS (RESCUERS LOOK AWAY)</small>
+            <output id="sab-score">Saboteurs 0 · Rescuers 0</output>
+          </div>
+          <div class="sabotage-grid">
+            <label>Map layout
+              <select id="sab-map">
+                <option value="foundry">Clockwork Foundry</option>
+                <option value="vault">Auto Garage (2nd Floor)</option>
+                <option value="yard">Windmill Farm (Barn Loft)</option>
+              </select>
+            </label>
+            <label>Mission task
+              <select id="sab-task">
+                <option value="rescue">Rescue Worker</option>
+                <option value="shutdown">3-Fuse Shutdown</option>
+                <option value="echo">Twin Switch Lock</option>
+              </select>
+            </label>
+            <label>Timer
+              <select id="sab-time">
+                <option value="45">45 s</option>
+                <option value="60" selected>60 s</option>
+                <option value="90">90 s</option>
+                <option value="120">120 s</option>
+              </select>
+            </label>
+          </div>
+          <div class="sab-tools" role="group" aria-label="Blueprint brush tools">
+            <button type="button" data-brush="key" aria-pressed="true">Keycard</button>
+            <button type="button" data-brush="wall" aria-pressed="false">Wall</button>
+            <button type="button" data-brush="crate" aria-pressed="false">Crate</button>
+            <button type="button" data-brush="erase" aria-pressed="false">Erase</button>
+            <button type="button" id="sab-random">Random</button>
+            <button type="button" id="sab-clear">Clear</button>
+          </div>
+          <canvas
+            id="sab-canvas"
+            width="480"
+            height="210"
+            aria-label="Click anywhere on the blueprint to place the keycard, walls, or crates"
+          ></canvas>
+          <label class="sab-clue-row">Optional 1-line clue for Rescuers
+            <input id="sab-clue" type="text" maxlength="80" placeholder="e.g. Behind the red barricade near the south wall." />
+          </label>
+        </div>
         <button id="factory-begin">Begin shift</button>
       </section>
 
@@ -188,7 +242,7 @@
           <span id="tick-breaker">BREAKER</span>
           <span id="tick-door">DOOR</span>
           <span id="tick-valve">VALVE</span>
-          <span>45.0 s &nbsp; / &nbsp; OVERLOAD</span>
+          <span id="tick-end">45.0 s &nbsp; / &nbsp; OVERLOAD</span>
         </div>
         <div class="factory-controls">
           <div class="factory-meta-left">

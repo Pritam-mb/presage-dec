@@ -49,9 +49,85 @@ export type FactoryEvent =
   | "foot";
 
 export const FACTORY_BOUNDS = { x: 18.8, z: 10.6 };
-export const LOOP_SECONDS = 45;
+export let LOOP_SECONDS = 45;
 export const PLAYER_RADIUS = 0.56;
 export const CRATE_HALF = 0.56;
+
+export type ScenarioId = "boiler" | "scramble" | "sabotage";
+export type MapId = "foundry" | "vault" | "yard";
+export type TaskId = "rescue" | "shutdown" | "echo";
+export type KeySpotId = "conveyor" | "silo" | "bench" | "shelves";
+export const KEY_SPOTS: Record<KeySpotId, { label: string; x: number; z: number; r: number }> = {
+  conveyor: { label: "West Conveyor", x: -16.0, z: -3.8, r: 1.7 },
+  silo: { label: "Furnace Silo", x: -16.2, z: -8.6, r: 1.7 },
+  bench: { label: "Tool Bench", x: -13.6, z: -8.9, r: 1.7 },
+  shelves: { label: "East Shelves", x: 16.0, z: -7.8, r: 1.7 },
+};
+
+export type FuseState = { id: number; x: number; z: number; collected: boolean };
+
+export type SabotageConfig = {
+  scenario: ScenarioId;
+  mapId?: MapId;
+  taskId?: TaskId;
+  keySpot?: KeySpotId;
+  customKeyPos?: Vec2 | null;
+  customWalls?: Vec2[];
+  customCrates?: Vec2[];
+  durationSec?: number;
+  clue?: string;
+  crateLayout?: "standard" | "wide" | "blocked";
+};
+
+export function getMapWalls(mapId: MapId): Wall[] {
+  if (mapId === "vault") {
+    return [
+      // Central fortified vault ring around Boiler!
+      { x0: -5.4, x1: -4.7, z0: -4.4, z1: 3.4, h: 3.3, label: "wall" },
+      { x0: 4.7, x1: 5.4, z0: -4.4, z1: 3.4, h: 3.3, label: "wall" },
+      { x0: -5.4, x1: 5.4, z0: -5.0, z1: -4.3, h: 3.3, glass: true, label: "glass" },
+      // East wing security baffle
+      { x0: 10.2, x1: 10.9, z0: -1.8, z1: 7.4, h: 3.1, label: "wall" },
+      // West tunnel baffle
+      { x0: -11.4, x1: -10.7, z0: -9.0, z1: -0.6, h: 3.1, label: "wall" },
+      // Central boiler pedestal
+      { x0: -2.5, x1: 2.1, z0: -2.3, z1: 1.55, h: 3.2, label: "boiler" },
+    ];
+  }
+  if (mapId === "yard") {
+    return [
+      // Staggered industrial shipping-container maze!
+      { x0: -10.8, x1: -9.9, z0: -6.2, z1: 2.6, h: 3.1, label: "wall" },
+      { x0: -5.2, x1: 1.2, z0: 4.2, z1: 5.0, h: 3.0, label: "wall" },
+      { x0: 1.8, x1: 2.7, z0: -9.8, z1: -2.8, h: 3.2, glass: true, label: "glass" },
+      { x0: 9.6, x1: 10.5, z0: -2.2, z1: 6.4, h: 3.1, label: "wall" },
+      { x0: 5.2, x1: 14.0, z0: -6.6, z1: -5.9, h: 3.0, label: "wall" },
+      // Boiler core pedestal
+      { x0: -2.5, x1: 2.1, z0: -2.3, z1: 1.55, h: 3.2, label: "boiler" },
+    ];
+  }
+  return WALLS;
+}
+
+export const TASK_SPOTS = {
+  vaultFuses: [
+    { x: -14.8, z: -7.2 },
+    { x: 14.8, z: 6.6 },
+    { x: 0.0, z: -8.0 },
+  ],
+  yardFuses: [
+    { x: -13.2, z: -7.6 },
+    { x: 4.8, z: 7.4 },
+    { x: 14.8, z: -8.4 },
+  ],
+  foundryFuses: [
+    { x: -14.6, z: -7.4 },
+    { x: -2.0, z: 7.8 },
+    { x: 15.2, z: 6.8 },
+  ],
+  switchA: { x: -11.4, z: 5.6, r: 1.55 },
+  switchB: { x: 11.4, z: -5.8, r: 1.55 },
+};
 
 export const SPOTS = {
   spawn: { x: -15.2, z: 3.4 },
@@ -97,6 +173,20 @@ export const WALLS: Wall[] = [
 
 export type FactorySnapshot = {
   time: number;
+  durationSec: number;
+  scenario: ScenarioId;
+  mapId: MapId;
+  taskId: TaskId;
+  mapVersion: number;
+  walls: Wall[];
+  customWalls: Vec2[];
+  fuses: FuseState[];
+  switchAActive: boolean;
+  switchBActive: boolean;
+  keyRequired: boolean;
+  hasKey: boolean;
+  keyPos: Vec2;
+  clue: string;
   x: number;
   y: number;
   z: number;
@@ -201,7 +291,24 @@ export function sampleEcho(track: EchoTrack, t: number): EchoFrame | null {
 }
 
 export class FactorySim {
-  time = 0; // elapsed seconds inside 30s loop (0 -> LOOP_SECONDS)
+  time = 0; // elapsed seconds inside loop (0 -> durationSec)
+  scenario: ScenarioId = "boiler";
+  mapId: MapId = "foundry";
+  taskId: TaskId = "rescue";
+  mapVersion = 1;
+  activeWalls: Wall[] = WALLS;
+  customWalls: Vec2[] = [];
+  customCrates: Vec2[] = [];
+  customKeyPos: Vec2 | null = null;
+  fuses: FuseState[] = [];
+  switchAActive = false;
+  switchBActive = false;
+  durationSec = 45;
+  keySpot: KeySpotId = "bench";
+  keyRequired = false;
+  hasKey = true;
+  clue = "";
+  crateLayout: NonNullable<SabotageConfig["crateLayout"]> = "standard";
   x = SPOTS.spawn.x;
   y = 0;
   z = SPOTS.spawn.z;
@@ -241,27 +348,110 @@ export class FactorySim {
     this.fullReset();
   }
 
+  configure(cfg: Partial<SabotageConfig>) {
+    if (cfg.scenario) this.scenario = cfg.scenario;
+    if (cfg.mapId) this.mapId = cfg.mapId;
+    if (cfg.taskId) this.taskId = cfg.taskId;
+    if (cfg.keySpot) this.keySpot = cfg.keySpot;
+    if (cfg.customKeyPos !== undefined) this.customKeyPos = cfg.customKeyPos;
+    if (cfg.customWalls !== undefined) {
+      this.customWalls = cfg.customWalls.map((p) => ({ x: p.x, z: p.z }));
+    }
+    if (cfg.customCrates !== undefined) {
+      this.customCrates = cfg.customCrates.map((p) => ({ x: p.x, z: p.z }));
+    }
+    if (cfg.durationSec) {
+      this.durationSec = clamp(cfg.durationSec, 30, 120);
+      LOOP_SECONDS = this.durationSec;
+    }
+    if (cfg.clue !== undefined) this.clue = cfg.clue.trim().slice(0, 80);
+    if (cfg.crateLayout) this.crateLayout = cfg.crateLayout;
+    this.keyRequired = this.scenario !== "boiler";
+    this.rebuildWalls();
+    this.mapVersion++;
+    this.fullReset();
+  }
+
+  private rebuildWalls() {
+    const base = getMapWalls(this.mapId);
+    const custom: Wall[] = this.customWalls.map((p) => ({
+      x0: p.x - 0.85,
+      x1: p.x + 0.85,
+      z0: p.z - 0.85,
+      z1: p.z + 0.85,
+      h: 2.35,
+      label: "custom",
+    }));
+    this.activeWalls = [...base, ...custom];
+  }
+
+  private getKeyPos(): Vec2 {
+    if (this.customKeyPos) return this.customKeyPos;
+    const kp = KEY_SPOTS[this.keySpot];
+    return { x: kp.x, z: kp.z };
+  }
+
   fullReset() {
     this.echoes = [];
-    this.crates = [
-      { id: 0, x: -6.8, z: 6.2, homeX: -6.8, homeZ: 6.2 },
-      { id: 1, x: 2.4, z: 6.8, homeX: 2.4, homeZ: 6.8 },
-      { id: 2, x: -9.8, z: -2.0, homeX: -9.8, homeZ: -2.0 },
-      { id: 3, x: -13.6, z: 0.4, homeX: -13.6, homeZ: 0.4 },
-    ];
+    this.hasKey = !this.keyRequired;
+    const layouts: Record<NonNullable<SabotageConfig["crateLayout"]>, [number, number][]> = {
+      standard: [
+        [-6.8, 6.2],
+        [2.4, 6.8],
+        [-9.8, -2.0],
+        [-13.6, 0.4],
+      ],
+      wide: [
+        [-9.6, 4.8],
+        [5.8, 6.6],
+        [-11.4, -3.4],
+        [-4.2, 6.4],
+      ],
+      blocked: [
+        [-11.6, -4.4],
+        [-5.2, 5.2],
+        [2.8, 4.8],
+        [-8.0, 2.2],
+      ],
+    };
+    const baseCrates = layouts[this.crateLayout].map(([cx, cz]) => ({ x: cx, z: cz }));
+    const allCrates = [...baseCrates, ...this.customCrates];
+    this.crates = allCrates.map((c, id) => ({
+      id,
+      x: c.x,
+      z: c.z,
+      homeX: c.x,
+      homeZ: c.z,
+    }));
+    this.rebuildWalls();
     this.resetLoop(false);
   }
 
   resetLoop(keepEchoes = true) {
     this.time = 0;
-    this.x = SPOTS.spawn.x;
+    this.x = this.mapId === "vault" ? -0.2 : SPOTS.spawn.x;
     this.y = 0;
-    this.z = SPOTS.spawn.z;
-    this.yaw = Math.PI / 2;
+    this.z = this.mapId === "vault" ? 7.6 : SPOTS.spawn.z;
+    this.yaw = this.mapId === "vault" ? Math.PI : Math.PI / 2;
     this.walking = false;
     this.holding = false;
     this.onMezzanine = false;
     this.cooled = false;
+    this.hasKey = !this.keyRequired;
+    this.switchAActive = false;
+    this.switchBActive = false;
+    const fuseSpots =
+      this.mapId === "vault"
+        ? TASK_SPOTS.vaultFuses
+        : this.mapId === "yard"
+          ? TASK_SPOTS.yardFuses
+          : TASK_SPOTS.foundryFuses;
+    this.fuses = fuseSpots.map((p, id) => ({
+      id,
+      x: p.x,
+      z: p.z,
+      collected: false,
+    }));
     this.crushed = false;
     this.rescued = false;
     this.exploded = false;
@@ -382,11 +572,71 @@ export class FactorySim {
       this.events.push("valve");
       return true;
     }
+    // Collect Power Fuse in Shutdown task!
+    if (this.taskId === "shutdown" && !this.onMezzanine) {
+      for (const f of this.fuses) {
+        if (!f.collected && dist(this.x, this.z, f.x, f.z) <= 1.85) {
+          f.collected = true;
+          this.events.push("valve");
+          if (this.fuses.every((ff) => ff.collected)) {
+            this.gateOpen = true;
+            this.rescued = true;
+            this.events.push("rescue");
+          }
+          return true;
+        }
+      }
+    }
+    // Collect hidden Master Keycard (required in Scramble & 2v2 Sabotage rounds!)
+    const kp = this.getKeyPos();
+    if (
+      this.keyRequired &&
+      !this.hasKey &&
+      !this.onMezzanine &&
+      dist(this.x, this.z, kp.x, kp.z) <= 1.85
+    ) {
+      this.hasKey = true;
+      this.shake = Math.max(this.shake, 0.18);
+      this.events.push("breaker");
+      return true;
+    }
     // Pull Power Breaker in NW bay (main floor only)
     if (
       !this.onMezzanine &&
       dist(this.x, this.z, SPOTS.breaker.x, SPOTS.breaker.z) <= SPOTS.breaker.r
     ) {
+      if (this.taskId === "shutdown") {
+      const left = this.fuses.filter((f) => !f.collected);
+      return {
+        text:
+          left.length > 0
+            ? `Pull ${left.length} remaining power fuse${left.length === 1 ? "" : "s"}.`
+            : "Shutdown complete.",
+        target: left[0] ? { x: left[0].x, z: left[0].z } : null,
+        prompt,
+      };
+    }
+    if (this.taskId === "echo") {
+      const needA = !this.switchAActive;
+      const needB = !this.switchBActive;
+      return {
+        text:
+          this.keyRequired && !this.hasKey
+            ? this.clue
+              ? `Find the keycard — “${this.clue}”`
+              : "Find the hidden keycard first."
+            : needA || needB
+              ? "Hold Switch A and Switch B together (Echo or Crate)."
+              : "Containment open.",
+        target: needA
+          ? { x: TASK_SPOTS.switchA.x, z: TASK_SPOTS.switchA.z }
+          : { x: TASK_SPOTS.switchB.x, z: TASK_SPOTS.switchB.z },
+        prompt,
+      };
+    }
+    if (this.keyRequired && !this.hasKey) {
+        return false;
+      }
       if (!this.breakerOn) {
         this.breakerOn = true;
         this.breakerTime = this.time;
@@ -429,13 +679,13 @@ export class FactorySim {
   ): Vec2 {
     let nx = clamp(x, -FACTORY_BOUNDS.x, FACTORY_BOUNDS.x);
     let nz = clamp(z, -FACTORY_BOUNDS.z, FACTORY_BOUNDS.z);
-    for (const w of WALLS) {
+    for (const w of this.activeWalls) {
       const p = pushOutRect(nx, nz, radius, w.x0, w.x1, w.z0, w.z1);
       nx = p.x;
       nz = p.z;
     }
-    // Closed Blast Door blocks corridor
-    if (this.doorOpen < 0.72) {
+    // Closed Blast Door blocks corridor (Foundry map rescue mode only!)
+    if (this.mapId === "foundry" && this.taskId === "rescue" && this.doorOpen < 0.72) {
       const d = SPOTS.door;
       const p = pushOutRect(
         nx,
@@ -525,8 +775,8 @@ export class FactorySim {
     this.direction = 1;
     // Cooling the Boiler on the Mezzanine slows countdown buildup by 40%!
     const clockRate = this.cooled ? 0.6 : 1.0;
-    this.time = Math.min(LOOP_SECONDS, this.time + dt * clockRate);
-    if (this.time >= LOOP_SECONDS) {
+    this.time = Math.min(this.durationSec, this.time + dt * clockRate);
+    if (this.time >= this.durationSec) {
       this.exploded = true;
       this.shake = 1.0;
       this.events.push("explode");
@@ -653,8 +903,31 @@ export class FactorySim {
       if (this.plateActive && !rewinding) this.events.push("plate");
     }
 
+    // Check Twin Switch Lock (Task: "echo") — BOTH pads held simultaneously wins!
+    if (this.taskId === "echo") {
+      const sA = TASK_SPOTS.switchA;
+      const sB = TASK_SPOTS.switchB;
+      const playerA = !this.onMezzanine && dist(this.x, this.z, sA.x, sA.z) <= sA.r;
+      const playerB = !this.onMezzanine && dist(this.x, this.z, sB.x, sB.z) <= sB.r;
+      const echoA = activeEchoFrames.some((f) => dist(f.x, f.z, sA.x, sA.z) <= sA.r);
+      const echoB = activeEchoFrames.some((f) => dist(f.x, f.z, sB.x, sB.z) <= sB.r);
+      const crateA = this.crates.some((c) => dist(c.x, c.z, sA.x, sA.z) <= sA.r);
+      const crateB = this.crates.some((c) => dist(c.x, c.z, sB.x, sB.z) <= sB.r);
+      this.switchAActive = playerA || echoA || crateA;
+      this.switchBActive = playerB || echoB || crateB;
+      if (this.switchAActive && this.switchBActive && !rewinding && !this.rescued) {
+        if (!this.keyRequired || this.hasKey) {
+          this.gateOpen = true;
+          this.rescued = true;
+          this.events.push("rescue");
+        }
+      }
+    } else {
+      this.switchAActive = this.switchBActive = false;
+    }
+
     // Blast door slides open smoothly when Plate B is depressed
-    const doorTarget = this.plateActive ? 1 : 0;
+    const doorTarget = this.plateActive || this.taskId !== "rescue" ? 1 : 0;
     this.doorOpen = clamp(
       this.doorOpen + Math.sign(doorTarget - this.doorOpen) * dt * 2.8,
       0,
@@ -722,14 +995,29 @@ export class FactorySim {
     }
     if (this.exploded) {
       return {
-        text: `Reactor overloaded at ${LOOP_SECONDS}.0 s! Hold Q (or Inhale) to rewind.`,
+        text: `Reactor overloaded at ${this.durationSec}.0 s! Hold Q (or Inhale) to rewind.`,
         target: SPOTS.boiler,
         prompt: "Hold Q to rewind",
       };
     }
 
     let prompt: string | null = null;
+    const kp = this.getKeyPos();
+    if (this.taskId === "shutdown" && !this.onMezzanine) {
+      const nearFuse = this.fuses.find(
+        (f) => !f.collected && dist(this.x, this.z, f.x, f.z) <= 1.85,
+      );
+      if (nearFuse) prompt = "E · Pull Power Fuse!";
+    }
     if (
+      !prompt &&
+      this.keyRequired &&
+      !this.hasKey &&
+      !this.onMezzanine &&
+      dist(this.x, this.z, kp.x, kp.z) <= 1.85
+    ) {
+      prompt = "E · Collect Hidden Keycard!";
+    } else if (
       dist(this.x, this.z, SPOTS.ladderW.x, SPOTS.ladderW.z) <=
         SPOTS.ladderW.r ||
       dist(this.x, this.z, SPOTS.ladderE.x, SPOTS.ladderE.z) <= SPOTS.ladderE.r
@@ -749,7 +1037,10 @@ export class FactorySim {
         SPOTS.breaker.r &&
       !this.breakerOn
     ) {
-      prompt = "E · Flip Power Breaker";
+      prompt =
+        this.keyRequired && !this.hasKey
+          ? "Locked — find the hidden Keycard first!"
+          : "E · Flip Power Breaker";
     } else if (
       !this.onMezzanine &&
       dist(this.x, this.z, SPOTS.gateSwitch.x, SPOTS.gateSwitch.z) <=
@@ -778,6 +1069,44 @@ export class FactorySim {
       return {
         text: this.valveOpen ? "Commit your Echo." : "Stand at the valve, then press R.",
         target: this.valveOpen ? SPOTS.plateB : SPOTS.valveA,
+        prompt,
+      };
+    }
+    if (this.taskId === "shutdown") {
+      const left = this.fuses.filter((f) => !f.collected);
+      return {
+        text:
+          left.length > 0
+            ? `Pull ${left.length} remaining power fuse${left.length === 1 ? "" : "s"}.`
+            : "Shutdown complete.",
+        target: left[0] ? { x: left[0].x, z: left[0].z } : null,
+        prompt,
+      };
+    }
+    if (this.taskId === "echo") {
+      const needA = !this.switchAActive;
+      const needB = !this.switchBActive;
+      return {
+        text:
+          this.keyRequired && !this.hasKey
+            ? this.clue
+              ? `Find the keycard — “${this.clue}”`
+              : "Find the hidden keycard first."
+            : needA || needB
+              ? "Hold Switch A and Switch B together (Echo or Crate)."
+              : "Containment open.",
+        target: needA
+          ? { x: TASK_SPOTS.switchA.x, z: TASK_SPOTS.switchA.z }
+          : { x: TASK_SPOTS.switchB.x, z: TASK_SPOTS.switchB.z },
+        prompt,
+      };
+    }
+    if (this.keyRequired && !this.hasKey) {
+      return {
+        text: this.clue
+          ? `Find the hidden keycard — “${this.clue}”`
+          : "Search the factory for the hidden keycard.",
+        target: null,
         prompt,
       };
     }
@@ -824,8 +1153,42 @@ export class FactorySim {
               ? "VALVE COURT"
               : "RECEIVING DOCK"
             : "BOILER CORE";
+    const kp = this.getKeyPos();
+    const steps =
+      this.taskId === "shutdown"
+        ? this.fuses.map((f, i) => ({
+            label: `Fuse ${i + 1}`,
+            done: f.collected,
+          }))
+        : this.taskId === "echo"
+          ? [
+              { label: "Switch A", done: this.switchAActive },
+              { label: "Switch B", done: this.switchBActive },
+              { label: "Keycard", done: !this.keyRequired || this.hasKey },
+            ]
+          : [
+              { label: "Power Breaker (NW)", done: this.breakerOn },
+              { label: "Open Door (Plate B)", done: this.plateActive },
+              { label: "Vent Press (Echo/Valve)", done: this.valveOpen },
+              { label: "Rescue Worker (NE)", done: this.rescued },
+              { label: "Cool Boiler (Ladder)", done: this.cooled, bonus: true },
+            ];
     return {
       time: this.time,
+      durationSec: this.durationSec,
+      scenario: this.scenario,
+      mapId: this.mapId,
+      taskId: this.taskId,
+      mapVersion: this.mapVersion,
+      walls: this.activeWalls,
+      customWalls: this.customWalls,
+      fuses: this.fuses.map((f) => ({ ...f })),
+      switchAActive: this.switchAActive,
+      switchBActive: this.switchBActive,
+      keyRequired: this.keyRequired,
+      hasKey: this.hasKey,
+      keyPos: { x: kp.x, z: kp.z },
+      clue: this.clue,
       x: this.x,
       y: this.y,
       z: this.z,
@@ -843,7 +1206,7 @@ export class FactorySim {
       pressHeight: this.pressHeight,
       breakerOn: this.breakerOn,
       gateOpen: this.gateOpen,
-      boilerHeat: clamp((this.time / LOOP_SECONDS) * (this.cooled ? 0.6 : 1), 0, 1),
+      boilerHeat: clamp((this.time / this.durationSec) * (this.cooled ? 0.6 : 1), 0, 1),
       workerProgress: this.workerProgress,
       recording: this.recording,
       direction: this.direction,
@@ -854,13 +1217,7 @@ export class FactorySim {
       zone,
       hintTarget: h.target,
       nearPrompt: h.prompt,
-      steps: [
-        { label: "Power Breaker (NW)", done: this.breakerOn },
-        { label: "Open Door (Plate B)", done: this.plateActive },
-        { label: "Vent Press (Echo/Valve)", done: this.valveOpen },
-        { label: "Rescue Worker (NE)", done: this.rescued },
-        { label: "Cool Boiler (Ladder)", done: this.cooled, bonus: true },
-      ],
+      steps,
     };
   }
 }

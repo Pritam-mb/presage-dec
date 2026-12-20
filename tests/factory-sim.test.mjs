@@ -100,3 +100,78 @@ test("factory sim: climb Ladder W onto Mezzanine and cool the Boiler", () => {
   assert.equal(sim.interact(), true, "climb down east ladder");
   assert.equal(sim.onMezzanine, false);
 });
+
+test("factory sim: 2v2 Sabotage locks Breaker until hidden Keycard is found", () => {
+  const sim = new FactorySim();
+  sim.configure({
+    scenario: "sabotage",
+    keySpot: "shelves",
+    durationSec: 60,
+    crateLayout: "blocked",
+    clue: "Check the east rack.",
+  });
+  assert.equal(sim.keyRequired, true);
+  assert.equal(sim.hasKey, false);
+  assert.equal(sim.durationSec, 60);
+  // Breaker stays locked without keycard
+  sim.x = SPOTS.breaker.x;
+  sim.z = SPOTS.breaker.z;
+  assert.equal(sim.interact(), false, "breaker locked without keycard");
+  assert.equal(sim.breakerOn, false);
+  // Find hidden keycard at East Shelves
+  sim.x = 16.0;
+  sim.z = -7.8;
+  assert.equal(sim.interact(), true, "collect keycard");
+  assert.equal(sim.hasKey, true);
+  // Now Breaker unlocks!
+  sim.x = SPOTS.breaker.x;
+  sim.z = SPOTS.breaker.z;
+  assert.equal(sim.interact(), true, "breaker unlocks with keycard");
+  assert.equal(sim.breakerOn, true);
+});
+
+test("factory sim: Reactor Vault 3-Fuse Shutdown completes on 3rd fuse", () => {
+  const sim = new FactorySim();
+  sim.configure({ scenario: "boiler", mapId: "vault", taskId: "shutdown", durationSec: 60 });
+  assert.equal(sim.fuses.length, 3);
+  for (const f of sim.fuses) {
+    sim.x = f.x;
+    sim.z = f.z;
+    assert.equal(sim.interact(), true, "pull fuse " + f.id);
+  }
+  assert.equal(sim.rescued, true, "shutdown completes after all 3 fuses");
+});
+
+test("factory sim: Cargo Yard Twin Switch Lock requires both pads", () => {
+  const sim = new FactorySim();
+  sim.configure({ scenario: "boiler", mapId: "yard", taskId: "echo", durationSec: 60 });
+  // Place a crate on Switch A and walk to Switch B
+  sim.crates[0].x = -11.4;
+  sim.crates[0].z = 5.6;
+  sim.x = 11.4;
+  sim.z = -5.8;
+  sim.step(0.05, 0, 0, 1);
+  assert.equal(sim.switchAActive, true);
+  assert.equal(sim.switchBActive, true);
+  assert.equal(sim.rescued, true);
+});
+
+test("factory sim: custom 2v2 walls, crates and keycard position apply dynamically", () => {
+  const sim = new FactorySim();
+  const v0 = sim.mapVersion;
+  sim.configure({
+    scenario: "sabotage",
+    mapId: "yard",
+    taskId: "rescue",
+    customKeyPos: { x: 2.0, z: 6.0 },
+    customWalls: [{ x: -4.0, z: 0.0 }],
+    customCrates: [{ x: 6.0, z: 6.0 }],
+  });
+  assert(sim.mapVersion > v0);
+  assert(sim.activeWalls.some((w) => w.label === "custom"));
+  assert.equal(sim.crates.length, 5);
+  sim.x = 2.0;
+  sim.z = 6.0;
+  assert.equal(sim.interact(), true, "collect custom placed keycard");
+  assert.equal(sim.hasKey, true);
+});

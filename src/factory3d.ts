@@ -7,6 +7,7 @@ import {
   LOOP_SECONDS,
   MEZZANINE,
   SPOTS,
+  TASK_SPOTS,
   WALLS,
   sampleEcho,
   type FactorySnapshot,
@@ -30,44 +31,50 @@ function makeCanvasTexture(
   const tex = new T.CanvasTexture(c);
   tex.wrapS = tex.wrapT = T.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
+  // Crisp Minecraft/voxel pixel filtering on small textures
+  if (w <= 32 && h <= 32) {
+    tex.magFilter = T.NearestFilter;
+    tex.minFilter = T.NearestMipmapLinearFilter;
+  }
   tex.colorSpace = T.SRGBColorSpace;
   return tex;
 }
 
 function makeFloorTexture(bright: boolean) {
+  // Crisp Minecraft-style 16x16 voxel stone/iron tile texture
   return makeCanvasTexture(
-    256,
-    256,
+    16,
+    16,
     (ctx, w, h) => {
-      // Cream architectural print floor (paper) vs dark charcoal steel (night shift)
-      ctx.fillStyle = bright ? "#f2f1eb" : "#22272c";
+      ctx.fillStyle = bright ? "#efeee7" : "#22272c";
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = bright ? "#1d202226" : "#121619";
-      ctx.lineWidth = bright ? 2 : 4;
-      ctx.strokeRect(1, 1, w - 2, h - 2);
-      ctx.strokeStyle = bright ? "#1d202210" : "#2e353b";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(w / 2, 0);
-      ctx.lineTo(w / 2, h);
-      ctx.moveTo(0, h / 2);
-      ctx.lineTo(w, h / 2);
-      ctx.stroke();
-      // Subtle registration corner dots
-      ctx.fillStyle = bright ? "#1d202235" : "#444d55";
-      for (const [rx, ry] of [
-        [12, 12],
-        [w - 12, 12],
-        [12, h - 12],
-        [w - 12, h - 12],
-      ]) {
-        ctx.beginPath();
-        ctx.arc(rx, ry, bright ? 2 : 3, 0, Math.PI * 2);
-        ctx.fill();
+      // Pixel bevel highlights & mortar seam
+      ctx.fillStyle = bright ? "#faf9f3" : "#2d343b";
+      ctx.fillRect(0, 0, w, 1);
+      ctx.fillRect(0, 0, 1, h);
+      ctx.fillStyle = bright ? "#d5d3c9" : "#15191c";
+      ctx.fillRect(0, h - 1, w, 1);
+      ctx.fillRect(w - 1, 0, 1, h);
+      // Subtle scattered voxel speckles
+      const specks = [
+        [3, 4], [7, 2], [11, 6], [5, 11], [12, 12], [9, 8], [2, 13], [14, 3],
+      ];
+      for (let i = 0; i < specks.length; i++) {
+        const [sx, sy] = specks[i];
+        ctx.fillStyle = bright
+          ? i % 2 === 0 ? "#e2e0d7" : "#f7f6f0"
+          : i % 2 === 0 ? "#1a1f24" : "#313940";
+        ctx.fillRect(sx, sy, 1, 1);
       }
+      // Corner voxel rivets
+      ctx.fillStyle = bright ? "#b9b6aa" : "#444d55";
+      ctx.fillRect(2, 2, 1, 1);
+      ctx.fillRect(w - 3, 2, 1, 1);
+      ctx.fillRect(2, h - 3, 1, 1);
+      ctx.fillRect(w - 3, h - 3, 1, 1);
     },
-    14,
-    10,
+    20,
+    12,
   );
 }
 
@@ -99,25 +106,31 @@ function makeHazardTexture(repeatX = 3) {
 }
 
 function makeRivetedMetalTexture(base = "#3a4249") {
+  // Crisp 16x16 voxel brick/iron block texture
   return makeCanvasTexture(
-    128,
-    128,
+    16,
+    16,
     (ctx, w, h) => {
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = "rgba(0,0,0,0.28)";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(2, 2, w - 4, h - 4);
-      ctx.fillStyle = "rgba(255,255,255,0.18)";
-      for (let p = 16; p < w; p += 32) {
-        ctx.beginPath();
-        ctx.arc(p, 10, 2.5, 0, Math.PI * 2);
-        ctx.arc(p, h - 10, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.fillRect(0, h - 1, w, 1);
+      ctx.fillRect(w - 1, 0, 1, h);
+      ctx.fillRect(0, 7, w, 1);
+      ctx.fillRect(7, 0, 1, 8);
+      ctx.fillRect(15, 8, 1, 8);
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      ctx.fillRect(0, 0, w, 1);
+      ctx.fillRect(0, 8, w, 1);
+      // Corner voxel bolts
+      ctx.fillStyle = "rgba(255,255,255,0.2)";
+      ctx.fillRect(2, 2, 1, 1);
+      ctx.fillRect(12, 2, 1, 1);
+      ctx.fillRect(4, 10, 1, 1);
+      ctx.fillRect(10, 10, 1, 1);
     },
-    2,
-    2,
+    4,
+    3,
   );
 }
 
@@ -372,6 +385,10 @@ export class Factory3D {
   private intro = 1;
   private theme: FactoryTheme = "dark";
   private camMode: FactoryCamMode = "follow";
+  private camYaw = 0; // 0 = looking North (-Z); player can orbit 360°!
+  private keycard!: T.Group;
+  private cageBeaconMat!: T.MeshBasicMaterial;
+  private serverLeds: T.MeshBasicMaterial[] = [];
   private resizeObs: ResizeObserver;
 
   // Theme-sensitive refs
@@ -379,8 +396,16 @@ export class Factory3D {
   private sun!: T.DirectionalLight;
   private rim!: T.DirectionalLight;
   private floorMat!: T.MeshStandardMaterial;
+  private floorMesh!: T.Mesh;
   private darkFloorTex!: T.CanvasTexture;
   private brightFloorTex!: T.CanvasTexture;
+  private garageFloorTex!: T.CanvasTexture;
+  private farmFloorTex!: T.CanvasTexture;
+  private foundryObjects: T.Object3D[] = [];
+  private garageGroup = new T.Group();
+  private farmGroup = new T.Group();
+  private windmillBlades!: T.Group;
+  private currentBiome = "foundry";
   private northWallMat!: T.MeshStandardMaterial;
   private darkWallTex!: T.CanvasTexture;
   private brightWallTex!: T.CanvasTexture;
@@ -409,6 +434,11 @@ export class Factory3D {
   private breakerLever!: T.Group;
   private turbineCoils: T.Group[] = [];
   private trussGroup = new T.Group();
+  private mapWallsGroup = new T.Group();
+  private renderedMapVersion = -1;
+  private fuseMeshes: T.Group[] = [];
+  private switchAPad!: T.Mesh;
+  private switchBPad!: T.Mesh;
   private cageBars!: T.Group;
   private gaugeNeedle!: T.Mesh;
   private boilerFireLight!: T.PointLight;
@@ -419,6 +449,22 @@ export class Factory3D {
   private exhaustFan!: T.Group;
   private craneTrolley!: T.Group;
   private conveyorIngots: T.Mesh[] = [];
+  private eastBeltItems: T.Mesh[] = [];
+  private crew: {
+    root: T.Group;
+    armL: T.Mesh;
+    armR: T.Mesh;
+    legL: T.Mesh;
+    legR: T.Mesh;
+    ax: number;
+    az: number;
+    bx: number;
+    bz: number;
+    y: number;
+    speed: number;
+    phase: number;
+    cheerOnVent?: boolean;
+  }[] = [];
   private beacon!: T.Group;
   private recRing!: T.Mesh;
   private steamPipeMat!: T.MeshStandardMaterial;
@@ -455,6 +501,27 @@ export class Factory3D {
     this.buildMachinery();
     this.buildMezzanineAndLadders();
     this.buildProps();
+
+    // Snapshot Foundry-only scenery so Garage & Farm can replace the ENTIRE 3D world cleanly!
+    const keepAlways = new Set<T.Object3D>([
+      this.hemi,
+      this.sun,
+      this.rim,
+      this.floorMesh,
+      this.mapWallsGroup,
+      this.keycard,
+      this.switchAPad,
+      this.switchBPad,
+      ...this.fuseMeshes,
+      ...this.crateMeshes,
+    ]);
+    this.foundryObjects = this.scene.children.filter((obj) => !keepAlways.has(obj));
+
+    this.buildGarageWorld();
+    this.buildFarmWorld();
+    this.garageGroup.visible = false;
+    this.farmGroup.visible = false;
+    this.scene.add(this.garageGroup, this.farmGroup);
 
     this.player = makeCourierActor("player");
     this.echoActors = {
@@ -508,9 +575,14 @@ export class Factory3D {
   setTheme(theme: FactoryTheme) {
     this.theme = theme;
     const bright = theme === "bright";
-    const bg = bright ? 0xf2f1eb : 0x131a20;
+    const bg =
+      this.currentBiome === "vault"
+        ? bright ? 0x56616b : 0x232930
+        : this.currentBiome === "yard"
+          ? bright ? 0xcce7f5 : 0x1d2b38
+          : bright ? 0xf2f1eb : 0x131a20;
     this.scene.background = new T.Color(bg);
-    this.scene.fog = new T.FogExp2(bg, bright ? 0.01 : 0.017);
+    this.scene.fog = new T.FogExp2(bg, bright ? 0.01 : 0.015);
     this.renderer.toneMappingExposure = bright ? 1.04 : 1.15;
 
     this.hemi.color.setHex(bright ? 0xfafaf6 : 0xaad0e6);
@@ -521,7 +593,9 @@ export class Factory3D {
     this.sun.intensity = bright ? 2.25 : 1.9;
     this.rim.intensity = bright ? 0.35 : 0.72;
 
-    this.floorMat.map = bright ? this.brightFloorTex : this.darkFloorTex;
+    if (this.currentBiome === "vault") this.floorMat.map = this.garageFloorTex;
+    else if (this.currentBiome === "yard") this.floorMat.map = this.farmFloorTex;
+    else this.floorMat.map = bright ? this.brightFloorTex : this.darkFloorTex;
     this.floorMat.roughness = bright ? 0.88 : 0.64;
     this.floorMat.metalness = bright ? 0.06 : 0.52;
     this.floorMat.needsUpdate = true;
@@ -554,6 +628,18 @@ export class Factory3D {
     this.trussGroup.visible = mode !== "blueprint";
     this.camera.fov = mode === "shoulder" ? 50 : mode === "follow" ? 44 : 38;
     this.camera.updateProjectionMatrix();
+  }
+
+  getCameraYaw() {
+    return this.camYaw;
+  }
+
+  rotateCamera(deltaRad: number) {
+    this.camYaw += deltaRad;
+  }
+
+  resetCameraYaw() {
+    this.camYaw = 0;
   }
 
   private resize() {
@@ -654,7 +740,10 @@ export class Factory3D {
       roughness: 0.64,
       metalness: 0.52,
     });
-    const floor = new T.Mesh(new T.BoxGeometry(40.8, 0.6, 24.0), this.floorMat);
+    const floor = (this.floorMesh = new T.Mesh(
+      new T.BoxGeometry(40.8, 0.6, 24.0),
+      this.floorMat,
+    ));
     floor.position.y = -0.3;
     floor.receiveShadow = true;
     this.scene.add(floor);
@@ -771,38 +860,50 @@ export class Factory3D {
       roughness: 0.55,
       metalness: 0.55,
     });
-    for (const w of WALLS) {
-      if (w.label === "boiler") continue;
-      const width = w.x1 - w.x0;
-      const depth = w.z1 - w.z0;
-      const cx = (w.x0 + w.x1) / 2;
-      const cz = (w.z0 + w.z1) / 2;
-      if (w.glass) {
-        const frameLow = new T.Mesh(new T.BoxGeometry(width, 0.9, depth), intMat);
-        frameLow.position.set(cx, 0.45, cz);
-        frameLow.castShadow = true;
-        this.scene.add(frameLow);
-        const glass = new T.Mesh(
-          new T.BoxGeometry(width * 0.42, w.h - 1.1, depth - 0.1),
-          new T.MeshStandardMaterial({
-            color: 0x7fd6e8,
-            transparent: true,
-            opacity: 0.24,
-            roughness: 0.12,
-          }),
-        );
-        glass.position.set(cx, 0.9 + (w.h - 1.1) / 2, cz);
-        this.scene.add(glass);
-        const topBar = new T.Mesh(new T.BoxGeometry(width + 0.08, 0.28, depth + 0.08), darkSteel);
-        topBar.position.set(cx, w.h, cz);
-        this.scene.add(topBar);
-      } else {
-        const wallMesh = new T.Mesh(new T.BoxGeometry(width, w.h, depth), intMat);
-        wallMesh.position.set(cx, w.h / 2, cz);
-        wallMesh.castShadow = wallMesh.receiveShadow = true;
-        this.scene.add(wallMesh);
-      }
+    // Interior walls container — rebuilt dynamically for Foundry / Vault / Cargo Yard + custom 2v2 barricades!
+    this.mapWallsGroup = new T.Group();
+    this.scene.add(this.mapWallsGroup);
+
+    // 3 glowing cyan Power Fuses (Shutdown task!)
+    for (let i = 0; i < 3; i++) {
+      const fg = new T.Group();
+      const core = new T.Mesh(
+        new T.BoxGeometry(0.45, 0.92, 0.45),
+        new T.MeshStandardMaterial({
+          color: 0x3ef0ff,
+          emissive: 0x0ca4c2,
+          emissiveIntensity: 1.35,
+          roughness: 0.2,
+        }),
+      );
+      const capT = new T.Mesh(new T.BoxGeometry(0.56, 0.16, 0.56), intMat);
+      capT.position.y = 0.5;
+      const capB = capT.clone();
+      capB.position.y = -0.5;
+      fg.add(core, capT, capB);
+      fg.visible = false;
+      this.scene.add(fg);
+      this.fuseMeshes.push(fg);
     }
+
+    // Twin Switch Lock Pads (Switch A & Switch B for Echo task!)
+    const mkSwitch = (x: number, z: number, color: number) => {
+      const m = new T.Mesh(
+        new T.BoxGeometry(2.3, 0.22, 2.3),
+        new T.MeshStandardMaterial({
+          color,
+          emissive: color,
+          emissiveIntensity: 0.35,
+          roughness: 0.38,
+        }),
+      );
+      m.position.set(x, 0.11, z);
+      m.visible = false;
+      this.scene.add(m);
+      return m;
+    };
+    this.switchAPad = mkSwitch(TASK_SPOTS.switchA.x, TASK_SPOTS.switchA.z, 0x3ae7ff);
+    this.switchBPad = mkSwitch(TASK_SPOTS.switchB.x, TASK_SPOTS.switchB.z, 0xffc04d);
 
     // Colored floor zone pads + diegetic stencil labels
     const markZone = (x: number, z: number, sx: number, sz: number, hex: number) => {
@@ -1548,12 +1649,319 @@ export class Factory3D {
     }
   }
 
+  private buildGarageWorld() {
+    // Pixel asphalt garage floor texture with yellow parking bay lines!
+    this.garageFloorTex = makeCanvasTexture(
+      16,
+      16,
+      (ctx, w, h) => {
+        ctx.fillStyle = "#3f464e";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#363c43";
+        ctx.fillRect(2, 4, 2, 1);
+        ctx.fillRect(9, 11, 2, 1);
+        ctx.fillRect(12, 3, 1, 2);
+        ctx.fillStyle = "#4d555e";
+        ctx.fillRect(5, 7, 1, 1);
+        ctx.fillRect(13, 13, 1, 1);
+        ctx.fillStyle = "#e0b638";
+        ctx.fillRect(0, 0, w, 1);
+      },
+      12,
+      7,
+    );
+    const brickMat = new T.MeshStandardMaterial({
+      map: makeRivetedMetalTexture("#596068"),
+      roughness: 0.72,
+    });
+    const steelMat = new T.MeshStandardMaterial({
+      color: 0x2a3138,
+      metalness: 0.68,
+      roughness: 0.42,
+    });
+    const yellowMat = new T.MeshStandardMaterial({ color: 0xe6b42c, roughness: 0.45 });
+    const redMat = new T.MeshStandardMaterial({ color: 0xc93b2e, roughness: 0.38 });
+    const rubberMat = new T.MeshStandardMaterial({ color: 0x181b1e, roughness: 0.9 });
+    const glassMat = new T.MeshStandardMaterial({ color: 0x9ad8eb, roughness: 0.15, metalness: 0.25 });
+
+    // North concrete garage wall + 2 corrugated steel roll-up shutter doors
+    const nWall = new T.Mesh(new T.BoxGeometry(41.4, 8.8, 0.7), brickMat);
+    nWall.position.set(0, 4.4, -11.7);
+    nWall.receiveShadow = true;
+    this.garageGroup.add(nWall);
+    for (const sx of [-11.5, -1.5]) {
+      const door = new T.Mesh(
+        new T.BoxGeometry(6.8, 4.6, 0.25),
+        new T.MeshStandardMaterial({ map: makeRivetedMetalTexture("#7f8992"), roughness: 0.55, metalness: 0.5 }),
+      );
+      door.position.set(sx, 2.3, -11.2);
+      this.garageGroup.add(door);
+      // Shop fluorescent bar above shutter
+      const bar = new T.Mesh(
+        new T.BoxGeometry(5.2, 0.2, 0.26),
+        new T.MeshBasicMaterial({ color: 0xebf7ff }),
+      );
+      bar.position.set(sx, 5.4, -11.0);
+      this.garageGroup.add(bar);
+    }
+
+    // West & East walls
+    for (const wx of [-20.1, 20.1]) {
+      const side = new T.Mesh(new T.BoxGeometry(0.6, 6.2, 24.0), brickMat);
+      side.position.set(wx, 3.1, 0);
+      this.garageGroup.add(side);
+    }
+
+    // Helper: chunky Minecraft-style voxel Car!
+    const addCar = (x: number, y: number, z: number, rotY: number, color: number, isVan = false) => {
+      const car = new T.Group();
+      car.position.set(x, y, z);
+      car.rotation.y = rotY;
+      const bodyMat = new T.MeshStandardMaterial({ color, roughness: 0.36, metalness: 0.25 });
+      const body = new T.Mesh(new T.BoxGeometry(2.5, 0.95, isVan ? 5.2 : 4.4), bodyMat);
+      body.position.y = 0.85;
+      body.castShadow = body.receiveShadow = true;
+      const cab = new T.Mesh(
+        new T.BoxGeometry(2.25, isVan ? 1.25 : 0.82, isVan ? 4.3 : 2.3),
+        bodyMat,
+      );
+      cab.position.set(0, isVan ? 1.85 : 1.65, isVan ? -0.2 : -0.15);
+      cab.castShadow = true;
+      const wind = new T.Mesh(new T.BoxGeometry(2.05, 0.56, isVan ? 4.36 : 2.38), glassMat);
+      wind.position.copy(cab.position);
+      const wheelGeo = new T.BoxGeometry(0.45, 0.85, 0.85);
+      for (const [wx, wz] of [[-1.25, 1.35], [1.25, 1.35], [-1.25, -1.35], [1.25, -1.35]]) {
+        const w = new T.Mesh(wheelGeo, rubberMat);
+        w.position.set(wx, 0.42, wz);
+        car.add(w);
+      }
+      // Headlights & brake lights
+      for (const hx of [-0.8, 0.8]) {
+        const hl = new T.Mesh(new T.BoxGeometry(0.42, 0.24, 0.1), new T.MeshBasicMaterial({ color: 0xfff5c8 }));
+        hl.position.set(hx, 0.9, isVan ? 2.62 : 2.22);
+        const tl = new T.Mesh(new T.BoxGeometry(0.42, 0.22, 0.1), new T.MeshBasicMaterial({ color: 0xff3b2f }));
+        tl.position.set(hx, 0.9, isVan ? -2.62 : -2.22);
+        car.add(hl, tl);
+      }
+      car.add(body, cab, wind);
+      this.garageGroup.add(car);
+    };
+
+    // Hero Centerpiece: 2-Post Hydraulic Car Lift holding a raised Cherry-Red Sedan!
+    for (const px of [-2.2, 2.2]) {
+      const post = new T.Mesh(new T.BoxGeometry(0.5, 4.4, 0.5), redMat);
+      post.position.set(px, 2.2, -0.4);
+      post.castShadow = true;
+      this.garageGroup.add(post);
+    }
+    const liftBar = new T.Mesh(new T.BoxGeometry(4.4, 0.22, 2.2), steelMat);
+    liftBar.position.set(0, 1.85, -0.4);
+    this.garageGroup.add(liftBar);
+    addCar(0, 1.96, -0.4, 0, 0xd1382e, false);
+    // Parked Teal Hatchback & Ivory Service Van
+    addCar(-13.8, 0, 5.2, Math.PI * 0.42, 0x269cb0, false);
+    addCar(14.5, 0, 4.8, -Math.PI * 0.5, 0xf0ede4, true);
+
+    // Tire stacks & Red Rolling Tool Chests
+    for (const [tx, tz] of [[-17.2, -8.5], [-17.2, -7.2], [17.4, 8.2]]) {
+      for (let i = 0; i < 3; i++) {
+        const tire = new T.Mesh(new T.TorusGeometry(0.48, 0.22, 8, 12), rubberMat);
+        tire.rotation.x = Math.PI / 2;
+        tire.position.set(tx, 0.24 + i * 0.44, tz);
+        this.garageGroup.add(tire);
+      }
+    }
+    const chest = new T.Mesh(new T.BoxGeometry(2.4, 1.4, 1.0), redMat);
+    chest.position.set(-7.5, 0.7, -10.5);
+    chest.castShadow = true;
+    this.garageGroup.add(chest);
+
+    // 2nd-FLOOR GARAGE OBSERVATION BALCONY where your trapped friend waves!
+    const bal = new T.Mesh(new T.BoxGeometry(8.5, 0.35, 4.8), steelMat);
+    bal.position.set(14.2, 2.75, -7.4);
+    bal.receiveShadow = true;
+    this.garageGroup.add(bal);
+    for (const [px, pz] of [[10.2, -5.2], [18.2, -5.2]]) {
+      const col = new T.Mesh(new T.BoxGeometry(0.35, 2.75, 0.35), yellowMat);
+      col.position.set(px, 1.37, pz);
+      this.garageGroup.add(col);
+    }
+    const rail = new T.Mesh(new T.BoxGeometry(8.4, 0.14, 0.14), yellowMat);
+    rail.position.set(14.2, 3.65, -5.1);
+    this.garageGroup.add(rail);
+  }
+
+  private buildFarmWorld() {
+    // Pixel meadow grass texture!
+    this.farmFloorTex = makeCanvasTexture(
+      16,
+      16,
+      (ctx, w, h) => {
+        ctx.fillStyle = "#6ca64f";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#5c9441";
+        ctx.fillRect(2, 3, 2, 2);
+        ctx.fillRect(10, 9, 2, 2);
+        ctx.fillRect(13, 2, 1, 2);
+        ctx.fillStyle = "#7cb85e";
+        ctx.fillRect(6, 12, 2, 1);
+        ctx.fillRect(4, 1, 1, 2);
+        ctx.fillRect(11, 5, 2, 1);
+      },
+      18,
+      11,
+    );
+    const barnRed = new T.MeshStandardMaterial({ color: 0xa83226, roughness: 0.78 });
+    const whiteTrim = new T.MeshStandardMaterial({ color: 0xf5f3eb, roughness: 0.6 });
+    const roofMat = new T.MeshStandardMaterial({ color: 0x3a2e28, roughness: 0.85 });
+    const woodMat = new T.MeshStandardMaterial({ color: 0x9c6e3b, roughness: 0.85 });
+    const hayMat = new T.MeshStandardMaterial({ color: 0xdfb23d, roughness: 0.9 });
+    const dirtMat = new T.MeshStandardMaterial({ color: 0x6e4e32, roughness: 0.95 });
+    const leafMat = new T.MeshStandardMaterial({ color: 0x3d7a35, roughness: 0.82 });
+
+    // Split-rail wooden perimeter fences around the meadow
+    for (let x = -18; x <= 18; x += 3.0) {
+      const post = new T.Mesh(new T.BoxGeometry(0.24, 1.15, 0.24), woodMat);
+      post.position.set(x, 0.57, -11.4);
+      this.farmGroup.add(post);
+    }
+    const fRail = new T.Mesh(new T.BoxGeometry(37.5, 0.18, 0.16), woodMat);
+    fRail.position.set(0, 0.85, -11.4);
+    this.farmGroup.add(fRail);
+
+    // ICONIC RED TIMBER BARN with 2nd-floor Hayloft Balcony (friend trapped upstairs!)
+    const barn = new T.Group();
+    barn.position.set(14.0, 0, -7.8);
+    const body = new T.Mesh(new T.BoxGeometry(8.6, 5.2, 5.4), barnRed);
+    body.position.y = 2.6;
+    body.castShadow = body.receiveShadow = true;
+    const roof = new T.Mesh(new T.ConeGeometry(6.6, 2.8, 4), roofMat);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 6.5;
+    // White barn X-braced door & upper Hayloft balcony
+    const loftDeck = new T.Mesh(new T.BoxGeometry(4.4, 0.3, 2.2), woodMat);
+    loftDeck.position.set(0.8, 2.8, 3.2);
+    const x1 = new T.Mesh(new T.BoxGeometry(2.6, 0.18, 0.12), whiteTrim);
+    x1.position.set(0.8, 1.3, 2.75);
+    x1.rotation.z = 0.65;
+    const x2 = x1.clone();
+    x2.rotation.z = -0.65;
+    barn.add(body, roof, loftDeck, x1, x2);
+    this.farmGroup.add(barn);
+
+    // TALL WOODEN WINDMILL with 4 GIANT SPINNING SAIL BLADES!
+    const mill = new T.Group();
+    mill.position.set(-13.2, 0, -7.2);
+    const tower = new T.Mesh(new T.CylinderGeometry(1.05, 1.9, 7.6, 4), whiteTrim);
+    tower.rotation.y = Math.PI / 4;
+    tower.position.y = 3.8;
+    tower.castShadow = true;
+    const cap = new T.Mesh(new T.ConeGeometry(1.6, 1.4, 4), barnRed);
+    cap.rotation.y = Math.PI / 4;
+    cap.position.y = 8.2;
+    this.windmillBlades = new T.Group();
+    this.windmillBlades.position.set(0, 6.2, 1.35);
+    for (let i = 0; i < 4; i++) {
+      const arm = new T.Group();
+      arm.rotation.z = (i * Math.PI) / 2;
+      const spar = new T.Mesh(new T.BoxGeometry(0.18, 4.4, 0.14), woodMat);
+      spar.position.y = 2.2;
+      const sail = new T.Mesh(new T.BoxGeometry(1.05, 3.1, 0.06), whiteTrim);
+      sail.position.set(0.55, 2.6, 0);
+      arm.add(spar, sail);
+      this.windmillBlades.add(arm);
+    }
+    mill.add(tower, cap, this.windmillBlades);
+    this.farmGroup.add(mill);
+
+    // Chunky Green Voxel Tractor
+    const tr = new T.Group();
+    tr.position.set(-6.0, 0, 4.2);
+    tr.rotation.y = 0.6;
+    const tBody = new T.Mesh(new T.BoxGeometry(1.9, 1.1, 3.1), new T.MeshStandardMaterial({ color: 0x3b8c3e, roughness: 0.48 }));
+    tBody.position.y = 1.05;
+    tBody.castShadow = true;
+    const tCab = new T.Mesh(new T.BoxGeometry(1.7, 1.35, 1.5), new T.MeshStandardMaterial({ color: 0x4ca650, roughness: 0.48 }));
+    tCab.position.set(0, 2.15, -0.5);
+    const bigWheel = new T.Mesh(new T.BoxGeometry(0.55, 1.4, 1.4), new T.MeshStandardMaterial({ color: 0x1b1e20 }));
+    bigWheel.position.set(-1.1, 0.7, -0.7);
+    const bigWheelR = bigWheel.clone();
+    bigWheelR.position.x = 1.1;
+    tr.add(tBody, tCab, bigWheel, bigWheelR);
+    this.farmGroup.add(tr);
+
+    // Tilled dirt crop rows with golden wheat blocks!
+    for (const rx of [-2.4, 0.6, 3.6]) {
+      const soil = new T.Mesh(new T.BoxGeometry(2.1, 0.16, 6.2), dirtMat);
+      soil.position.set(rx, 0.08, -1.2);
+      this.farmGroup.add(soil);
+      for (let rz = -3.4; rz <= 1.2; rz += 1.4) {
+        const wheat = new T.Mesh(new T.BoxGeometry(1.5, 0.78, 0.85), hayMat);
+        wheat.position.set(rx, 0.5, rz);
+        this.farmGroup.add(wheat);
+      }
+    }
+
+    // Stacked golden Hay Bales
+    for (const [hx, hy, hz] of [[11.0, 0.55, 6.8], [12.4, 0.55, 6.8], [11.7, 1.65, 6.8], [-15.8, 0.55, 7.6]]) {
+      const bale = new T.Mesh(new T.BoxGeometry(1.3, 1.1, 1.8), hayMat);
+      bale.position.set(hx, hy, hz);
+      bale.castShadow = true;
+      this.farmGroup.add(bale);
+    }
+
+    // Sparkling Cyan Farm Pond
+    const pond = new T.Mesh(
+      new T.BoxGeometry(5.6, 0.12, 4.0),
+      new T.MeshStandardMaterial({ color: 0x3ec2e0, roughness: 0.18, metalness: 0.2 }),
+    );
+    pond.position.set(-14.2, 0.06, 2.2);
+    this.farmGroup.add(pond);
+
+    // 4 Blocky Minecraft Apple Trees
+    for (const [tx, tz] of [[-18.0, -4.0], [-4.8, -9.2], [5.8, -9.2], [17.8, 4.2]]) {
+      const trunk = new T.Mesh(new T.BoxGeometry(0.75, 2.6, 0.75), woodMat);
+      trunk.position.set(tx, 1.3, tz);
+      trunk.castShadow = true;
+      const crown = new T.Mesh(new T.BoxGeometry(3.1, 2.4, 3.1), leafMat);
+      crown.position.set(tx, 3.6, tz);
+      crown.castShadow = true;
+      const top = new T.Mesh(new T.BoxGeometry(1.9, 1.0, 1.9), leafMat);
+      top.position.set(tx, 5.1, tz);
+      this.farmGroup.add(trunk, crown, top);
+    }
+  }
+
+  private applyBiome(mapId: string) {
+    if (this.currentBiome === mapId) return;
+    this.currentBiome = mapId;
+    const isFoundry = mapId === "foundry";
+    const isGarage = mapId === "vault";
+    const isFarm = mapId === "yard";
+    for (const obj of this.foundryObjects) obj.visible = isFoundry;
+    this.garageGroup.visible = isGarage;
+    this.farmGroup.visible = isFarm;
+    this.trussGroup.visible = isFoundry && this.camMode !== "blueprint";
+    if (isGarage) {
+      this.floorMat.map = this.garageFloorTex;
+      this.scene.background = new T.Color(0x232930);
+      this.scene.fog = new T.FogExp2(0x232930, 0.012);
+    } else if (isFarm) {
+      this.floorMat.map = this.farmFloorTex;
+      this.scene.background = new T.Color(0xcce7f5);
+      this.scene.fog = new T.FogExp2(0xcce7f5, 0.01);
+    } else {
+      this.setTheme(this.theme);
+    }
+    this.floorMat.needsUpdate = true;
+  }
+
   private buildProps() {
-    // Authentic monochrome foundry props: riveted cable spools, iron gear racks & pallets
+    // === MINECRAFT / VOXEL INDUSTRIAL FACTORY PROPS & CREW ===
     const ironMat = new T.MeshStandardMaterial({
-      color: 0x353a3e,
+      map: makeRivetedMetalTexture("#3a4249"),
       roughness: 0.58,
-      metalness: 0.62,
+      metalness: 0.52,
     });
     const cableMat = new T.MeshStandardMaterial({
       color: 0x202326,
@@ -1561,11 +1969,25 @@ export class Factory3D {
       metalness: 0.3,
     });
     const rimMat = new T.MeshStandardMaterial({
-      color: 0x8b867b,
+      color: 0x938d80,
       roughness: 0.65,
-      metalness: 0.28,
+      metalness: 0.25,
     });
-    // Heavy cable spools (SW & SE corners)
+    const woodMat = new T.MeshStandardMaterial({
+      color: 0xa87c45,
+      roughness: 0.85,
+    });
+    const yellowMat = new T.MeshStandardMaterial({
+      color: 0xe8a825,
+      roughness: 0.42,
+      metalness: 0.25,
+    });
+    const hazardMat = new T.MeshStandardMaterial({
+      map: makeHazardTexture(2),
+      roughness: 0.65,
+    });
+
+    // 1. Heavy cable spools (SW & SE corners)
     for (const [sx, sz, s] of [
       [-16.4, 9.6, 1.0],
       [-14.8, 10.1, 0.74],
@@ -1573,9 +1995,9 @@ export class Factory3D {
     ] as [number, number, number][]) {
       const sp = new T.Group();
       sp.position.set(sx, 0, sz);
-      const flangeBot = new T.Mesh(new T.CylinderGeometry(0.68 * s, 0.68 * s, 0.1 * s, 18), rimMat);
+      const flangeBot = new T.Mesh(new T.CylinderGeometry(0.68 * s, 0.68 * s, 0.1 * s, 10), rimMat);
       flangeBot.position.y = 0.05 * s;
-      const core = new T.Mesh(new T.CylinderGeometry(0.42 * s, 0.42 * s, 0.85 * s, 16), cableMat);
+      const core = new T.Mesh(new T.CylinderGeometry(0.42 * s, 0.42 * s, 0.85 * s, 10), cableMat);
       core.position.y = 0.5 * s;
       const flangeTop = flangeBot.clone();
       flangeTop.position.y = 0.95 * s;
@@ -1584,11 +2006,11 @@ export class Factory3D {
       this.scene.add(sp);
     }
 
-    // Iron gear rack standing near east wall
+    // 2. Iron gear rack standing near east wall
     const rack = new T.Group();
     rack.position.set(17.6, 0, 6.2);
-    const rBase = new T.Mesh(new T.BoxGeometry(0.85, 0.16, 2.2), ironMat);
-    rBase.position.y = 0.08;
+    const rBase = new T.Mesh(new T.BoxGeometry(0.9, 0.18, 2.3), ironMat);
+    rBase.position.y = 0.09;
     rack.add(rBase);
     for (let i = -0.7; i <= 0.7; i += 0.7) {
       const spare = buildGear(0.55, 10, 0.16, i === 0 ? rimMat : ironMat);
@@ -1598,22 +2020,271 @@ export class Factory3D {
     }
     this.scene.add(rack);
 
-    // Subtle charcoal safety bollards along Conveyor
+    // 3. SECOND ANIMATED CONVEYOR BELT (East Output Line: Press 2 → Hopper Chute!)
+    const eBeltLen = 7.4;
+    const eBelt = new T.Mesh(new T.BoxGeometry(eBeltLen, 0.5, 1.5), ironMat);
+    eBelt.position.set(14.6, 0.25, 5.2);
+    eBelt.castShadow = eBelt.receiveShadow = true;
+    this.scene.add(eBelt);
+    const eTop = new T.Mesh(
+      new T.BoxGeometry(eBeltLen - 0.2, 0.08, 1.18),
+      new T.MeshStandardMaterial({ color: 0x1b1e21, roughness: 0.9 }),
+    );
+    eTop.position.set(14.6, 0.54, 5.2);
+    this.scene.add(eTop);
+    // Shipping Hopper Chute at end of East Conveyor
+    const hopper = new T.Mesh(new T.BoxGeometry(1.7, 1.85, 1.9), hazardMat);
+    hopper.position.set(18.6, 0.925, 5.2);
+    hopper.castShadow = hopper.receiveShadow = true;
+    this.scene.add(hopper);
+    const itemGeo = new T.BoxGeometry(0.76, 0.52, 0.76);
+    const itemMat = new T.MeshStandardMaterial({
+      color: 0xb68b52,
+      roughness: 0.72,
+    });
+    for (let i = 0; i < 4; i++) {
+      const box = new T.Mesh(itemGeo, itemMat);
+      box.position.set(11.4 + i * 1.8, 0.82, 5.2);
+      box.castShadow = true;
+      this.scene.add(box);
+      this.eastBeltItems.push(box);
+    }
+
+    // 4. CHUNKY VOXEL FORKLIFT (SE Loading Zone!)
+    const lift = new T.Group();
+    lift.position.set(14.2, 0, 8.6);
+    lift.rotation.y = -Math.PI * 0.65;
+    const fBody = new T.Mesh(new T.BoxGeometry(1.4, 0.88, 1.95), yellowMat);
+    fBody.position.y = 0.68;
+    fBody.castShadow = true;
+    lift.add(fBody);
+    const fCab = new T.Mesh(new T.BoxGeometry(1.24, 1.1, 1.15), ironMat);
+    fCab.position.set(0, 1.55, -0.25);
+    fCab.castShadow = true;
+    lift.add(fCab);
+    const fMast = new T.Mesh(new T.BoxGeometry(0.16, 2.3, 0.16), ironMat);
+    fMast.position.set(-0.42, 1.25, 1.08);
+    const fMast2 = fMast.clone();
+    fMast2.position.x = 0.42;
+    lift.add(fMast, fMast2);
+    const fFork = new T.Mesh(new T.BoxGeometry(1.0, 0.08, 1.05), rimMat);
+    fFork.position.set(0, 0.24, 1.6);
+    lift.add(fFork);
+    const fCargo = new T.Mesh(new T.BoxGeometry(0.95, 0.72, 0.95), woodMat);
+    fCargo.position.set(0, 0.64, 1.62);
+    fCargo.castShadow = true;
+    lift.add(fCargo);
+    const wheelGeo = new T.BoxGeometry(0.28, 0.56, 0.56);
+    for (const [wx, wz] of [[-0.75, 0.62], [0.75, 0.62], [-0.75, -0.68], [0.75, -0.68]]) {
+      const wh = new T.Mesh(wheelGeo, cableMat);
+      wh.position.set(wx, 0.28, wz);
+      lift.add(wh);
+    }
+    this.scene.add(lift);
+
+    // 5. VOXEL FURNACE SILO / SMOKESTACK (NW Corner)
+    const silo = new T.Group();
+    silo.position.set(-18.2, 0, -9.2);
+    const sBase = new T.Mesh(new T.BoxGeometry(2.8, 3.6, 2.8), ironMat);
+    sBase.position.y = 1.8;
+    sBase.castShadow = sBase.receiveShadow = true;
+    const sTop = new T.Mesh(new T.BoxGeometry(1.8, 3.2, 1.8), ironMat);
+    sTop.position.y = 5.1;
+    const sGlow = new T.Mesh(
+      new T.BoxGeometry(1.4, 0.9, 0.12),
+      new T.MeshBasicMaterial({ color: 0xff6b22 }),
+    );
+    sGlow.position.set(0, 1.2, 1.42);
+    silo.add(sBase, sTop, sGlow);
+    this.scene.add(silo);
+    for (let i = 0; i < 3; i++) {
+      this.addSteamPuff(new T.Vector3(-18.2, 6.9, -9.2), false, i * 0.85);
+    }
+
+    // 6. TOOL BENCH, PARTS SHELF & DUAL CRT MONITORS (North-West Wall)
+    const bench = new T.Group();
+    bench.position.set(-14.2, 0, -10.5);
+    const bTop = new T.Mesh(new T.BoxGeometry(3.4, 0.92, 1.15), woodMat);
+    bTop.position.y = 0.46;
+    bTop.castShadow = true;
+    bench.add(bTop);
+    for (const [mx, col] of [[-0.8, 0x3ef0a0], [0.7, 0xffc857]] as [number, number][]) {
+      const mon = new T.Mesh(new T.BoxGeometry(0.95, 0.72, 0.55), ironMat);
+      mon.position.set(mx, 1.28, -0.1);
+      const scr = new T.Mesh(
+        new T.PlaneGeometry(0.74, 0.5),
+        new T.MeshBasicMaterial({ color: col }),
+      );
+      scr.position.set(mx, 1.28, 0.19);
+      bench.add(mon, scr);
+    }
+    this.scene.add(bench);
+
+    // 7. Tall Voxel Storage Shelves (East Back Wall)
+    const shelf = new T.Group();
+    shelf.position.set(17.8, 0, -9.6);
+    for (const sy of [0.8, 2.0, 3.2]) {
+      const plank = new T.Mesh(new T.BoxGeometry(2.6, 0.14, 1.2), ironMat);
+      plank.position.y = sy;
+      shelf.add(plank);
+      const box = new T.Mesh(new T.BoxGeometry(0.75, 0.65, 0.75), sy === 2.0 ? rimMat : woodMat);
+      box.position.set(-0.6, sy + 0.4, 0);
+      const box2 = new T.Mesh(new T.BoxGeometry(0.68, 0.55, 0.68), yellowMat);
+      box2.position.set(0.55, sy + 0.35, 0);
+      shelf.add(box, box2);
+    }
+    this.scene.add(shelf);
+
+    // 8. Subtle charcoal safety bollards along West Conveyor
     for (const bz of [-3.4, -0.8, 1.8, 4.4]) {
-      const b = new T.Mesh(new T.CylinderGeometry(0.1, 0.12, 0.62, 10), ironMat);
+      const b = new T.Mesh(new T.CylinderGeometry(0.1, 0.12, 0.62, 8), ironMat);
       b.position.set(-16.9, 0.31, bz);
       b.castShadow = true;
       this.scene.add(b);
     }
+
+    // 9. Hidden Master Keycard pickup (visible in Scramble & 2v2 Sabotage!)
+    this.keycard = new T.Group();
+    const cardBody = new T.Mesh(
+      new T.BoxGeometry(0.68, 0.44, 0.08),
+      new T.MeshStandardMaterial({
+        color: 0xffd04d,
+        emissive: 0xc47e08,
+        emissiveIntensity: 1.0,
+        roughness: 0.25,
+        metalness: 0.65,
+      }),
+    );
+    const chip = new T.Mesh(
+      new T.BoxGeometry(0.18, 0.16, 0.1),
+      new T.MeshBasicMaterial({ color: 0x3ae7ff }),
+    );
+    chip.position.set(-0.16, 0.04, 0);
+    const kRing = new T.Mesh(
+      new T.RingGeometry(0.45, 0.62, 16),
+      new T.MeshBasicMaterial({
+        color: 0xffd04d,
+        transparent: true,
+        opacity: 0.45,
+        side: T.DoubleSide,
+      }),
+    );
+    kRing.rotation.x = -Math.PI / 2;
+    kRing.position.y = -0.78;
+    this.keycard.add(cardBody, chip, kRing);
+    this.keycard.visible = false;
+    this.scene.add(this.keycard);
+
+    // 10. Trapped Worker Cage flashing beacon (always spot your friend when rotating!)
+    this.cageBeaconMat = new T.MeshBasicMaterial({ color: 0xff4538 });
+    const cBeacon = new T.Mesh(new T.BoxGeometry(0.55, 0.55, 0.55), this.cageBeaconMat);
+    cBeacon.position.set(SPOTS.worker.x, 3.35, SPOTS.worker.z);
+    this.scene.add(cBeacon);
+
+    // 11. Blinking Voxel Server Rack Bank (NW Bay)
+    const rackGroup = new T.Group();
+    rackGroup.position.set(-10.8, 0, -10.5);
+    for (let i = 0; i < 2; i++) {
+      const box = new T.Mesh(new T.BoxGeometry(1.15, 2.7, 0.95), ironMat);
+      box.position.set(i * 1.35, 1.35, 0);
+      box.castShadow = true;
+      rackGroup.add(box);
+      for (let row = 0; row < 4; row++) {
+        const ledMat = new T.MeshBasicMaterial({
+          color: row % 3 === 0 ? 0x3ef0a0 : row % 3 === 1 ? 0xffc857 : 0xff5a42,
+        });
+        this.serverLeds.push(ledMat);
+        const led = new T.Mesh(new T.BoxGeometry(0.65, 0.14, 0.08), ledMat);
+        led.position.set(i * 1.35, 0.75 + row * 0.45, 0.49);
+        rackGroup.add(led);
+      }
+    }
+    this.scene.add(rackGroup);
+
+    // 12. Hanging `DECK 04` Pixel Signboard in center rafters
+    const signTex = makeCanvasTexture(256, 64, (ctx, w, h) => {
+      ctx.fillStyle = "#1b2024";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#f2b729";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = "#f7f5ee";
+      ctx.font = "bold 32px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("DECK 04", w / 2, h / 2 + 2);
+    });
+    const sign = new T.Mesh(
+      new T.BoxGeometry(4.6, 1.15, 0.18),
+      new T.MeshBasicMaterial({ map: signTex }),
+    );
+    sign.position.set(0, 7.6, -10.8);
+    this.scene.add(sign);
+
+    // 13. SIX ANIMATED MINECRAFT-STYLE VOXEL FACTORY WORKERS!
+    const addWorker = (
+      ax: number, az: number, bx: number, bz: number, y: number,
+      hatColor: number, shirtColor: number, speed: number, phase: number,
+      cheerOnVent = false,
+    ) => {
+      const root = new T.Group();
+      const skin = new T.MeshStandardMaterial({ color: 0xe8be96, roughness: 0.75 });
+      const hatMat = new T.MeshStandardMaterial({ color: hatColor, roughness: 0.38 });
+      const shirtMat = new T.MeshStandardMaterial({ color: shirtColor, roughness: 0.72 });
+      const pantsMat = new T.MeshStandardMaterial({ color: 0x2a3542, roughness: 0.8 });
+
+      // Voxel head + hard hat + tiny pixel eyes
+      const head = new T.Mesh(new T.BoxGeometry(0.54, 0.54, 0.54), skin);
+      head.position.y = 1.62;
+      head.castShadow = true;
+      const hat = new T.Mesh(new T.BoxGeometry(0.62, 0.22, 0.62), hatMat);
+      hat.position.y = 1.94;
+      const brim = new T.Mesh(new T.BoxGeometry(0.64, 0.07, 0.2), hatMat);
+      brim.position.set(0, 1.84, 0.32);
+      const eyeMat = new T.MeshBasicMaterial({ color: 0x1a1d20 });
+      const eL = new T.Mesh(new T.BoxGeometry(0.08, 0.08, 0.04), eyeMat);
+      eL.position.set(-0.12, 1.63, 0.27);
+      const eR = eL.clone();
+      eR.position.x = 0.12;
+      // Blocky torso
+      const torso = new T.Mesh(new T.BoxGeometry(0.58, 0.72, 0.34), shirtMat);
+      torso.position.y = 1.02;
+      torso.castShadow = true;
+      // Swinging voxel arms & legs
+      const armGeo = new T.BoxGeometry(0.2, 0.62, 0.22);
+      const armL = new T.Mesh(armGeo, shirtMat);
+      armL.position.set(-0.4, 1.06, 0);
+      const armR = new T.Mesh(armGeo, shirtMat);
+      armR.position.set(0.4, 1.06, 0);
+      const legGeo = new T.BoxGeometry(0.24, 0.64, 0.26);
+      const legL = new T.Mesh(legGeo, pantsMat);
+      legL.position.set(-0.16, 0.34, 0);
+      const legR = new T.Mesh(legGeo, pantsMat);
+      legR.position.set(0.16, 0.34, 0);
+
+      root.add(head, hat, brim, eL, eR, torso, armL, armR, legL, legR);
+      root.position.set(ax, y, az);
+      this.scene.add(root);
+      this.crew.push({ root, armL, armR, legL, legR, ax, az, bx, bz, y, speed, phase, cheerOnVent });
+    };
+
+    // Distinct hard-hat roles bringing the entire factory floor to life!
+    addWorker(-16.0, 2.2, -16.0, -2.0, 0, 0xf2b729, 0x3f6e8c, 0.32, 0.0); // West Conveyor Loader
+    addWorker(-4.8, 0.8, -4.8, 3.8, 0, 0xffffff, 0x566470, 0.28, 1.1);    // Boiler Engineer
+    addWorker(6.0, 5.4, 10.6, 5.4, 0, 0xe06030, 0xc24c2f, 0.35, 2.3, true); // Press Operator
+    addWorker(12.2, 8.6, 15.8, 7.2, 0, 0x30c9b0, 0x2c6e68, 0.26, 3.4);    // Forklift Foreman
+    addWorker(-13.8, -5.2, -8.4, -5.2, 0, 0x4ca6e8, 0x2d4e73, 0.3, 4.2);  // Turbine Tech
+    addWorker(-5.2, -4.6, 3.2, -4.6, MEZZANINE.y, 0xf5c842, 0x4a5058, 0.34, 5.1, true); // Mezzanine Spotter
   }
 
   private addSteamPuff(origin: T.Vector3, valveOnly: boolean, phase = 0) {
+    // Blocky Minecraft-style cube steam puffs!
     const mesh = new T.Mesh(
-      new T.SphereGeometry(0.34, 8, 8),
+      new T.BoxGeometry(0.58, 0.58, 0.58),
       new T.MeshBasicMaterial({
         color: valveOnly ? 0xbef8ff : 0xe4edf2,
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.38,
         depthWrite: false,
       }),
     );
@@ -1680,12 +2351,27 @@ export class Factory3D {
       actor.update(frame.x, 0, frame.z, frame.yaw, frame.walking, frame.holding, this.clockMs, motion);
     }
 
+    // Switch ENTIRE 3D biome world: Foundry vs Auto Garage vs Windmill Farm!
+    this.applyBiome(snap.mapId);
+    if (this.windmillBlades && snap.mapId === "yard") {
+      this.windmillBlades.rotation.z -= dt * (snap.direction < 0 ? -1.4 : snap.direction === 0 ? 0 : 0.75);
+    }
+
     const wp = snap.workerProgress;
+    // On Garage & Farm, your trapped friend waves from the 2nd-floor Balcony / Hayloft!
+    const workerY = snap.mapId === "foundry" ? 0 : 2.95;
+    const workerX = snap.mapId === "foundry" ? SPOTS.worker.x - wp * 4.4 : 14.8 - wp * 2.0;
+    const workerZ =
+      snap.mapId === "foundry"
+        ? SPOTS.worker.z + wp * 1.0
+        : snap.mapId === "yard"
+          ? -4.35
+          : -5.4;
     this.worker.update(
-      SPOTS.worker.x - wp * 4.4,
-      0,
-      SPOTS.worker.z + wp * 1.0,
-      -Math.PI / 2,
+      workerX,
+      workerY,
+      workerZ,
+      snap.mapId === "foundry" ? -Math.PI / 2 : 0,
       wp > 0.01 && wp < 0.99,
       false,
       this.clockMs,
@@ -1695,10 +2381,101 @@ export class Factory3D {
       ? Math.min(3.4, this.cageBars.position.y + dt * 3.8)
       : 0;
 
-    snap.crates.forEach((c, idx) => {
-      const mesh = this.crateMeshes[idx];
-      if (mesh) mesh.position.set(c.x, 0, c.z);
+    // Rebuild 3D walls dynamically whenever map/custom Saboteur layout changes!
+    if (snap.mapVersion !== this.renderedMapVersion) {
+      this.renderedMapVersion = snap.mapVersion;
+      while (this.mapWallsGroup.children.length) {
+        this.mapWallsGroup.remove(this.mapWallsGroup.children[0]);
+      }
+      const wallMat = new T.MeshStandardMaterial({
+        map: makeRivetedMetalTexture(snap.mapId === "vault" ? "#3b4752" : snap.mapId === "yard" ? "#5a4d42" : "#45505a"),
+        roughness: 0.56,
+        metalness: 0.52,
+      });
+      const customMat = new T.MeshStandardMaterial({
+        color: 0xc24c2f,
+        roughness: 0.5,
+        metalness: 0.4,
+      });
+      const topSteel = new T.MeshStandardMaterial({ color: 0x22282d, roughness: 0.5, metalness: 0.72 });
+      for (const w of snap.walls) {
+        if (w.label === "boiler") continue;
+        const width = w.x1 - w.x0;
+        const depth = w.z1 - w.z0;
+        const cx = (w.x0 + w.x1) / 2;
+        const cz = (w.z0 + w.z1) / 2;
+        if (w.glass) {
+          const frameLow = new T.Mesh(new T.BoxGeometry(width, 0.9, depth), wallMat);
+          frameLow.position.set(cx, 0.45, cz);
+          const glass = new T.Mesh(
+            new T.BoxGeometry(Math.max(0.22, width * 0.45), w.h - 1.1, Math.max(0.22, depth * 0.45)),
+            new T.MeshStandardMaterial({ color: 0x7fd6e8, transparent: true, opacity: 0.25, roughness: 0.12 }),
+          );
+          glass.position.set(cx, 0.9 + (w.h - 1.1) / 2, cz);
+          const topBar = new T.Mesh(new T.BoxGeometry(width + 0.08, 0.28, depth + 0.08), topSteel);
+          topBar.position.set(cx, w.h, cz);
+          this.mapWallsGroup.add(frameLow, glass, topBar);
+        } else {
+          const wm = new T.Mesh(
+            new T.BoxGeometry(width, w.h, depth),
+            w.label === "custom" ? customMat : wallMat,
+          );
+          wm.position.set(cx, w.h / 2, cz);
+          wm.castShadow = wm.receiveShadow = true;
+          this.mapWallsGroup.add(wm);
+        }
+      }
+      // Show Blast Door only on Foundry rescue mode
+      const showDoor = snap.mapId === "foundry" && snap.taskId === "rescue";
+      this.doorLeft.visible = this.doorRight.visible = showDoor;
+    }
+
+    // Spawn extra crate meshes dynamically if Saboteurs added custom crates!
+    while (this.crateMeshes.length < snap.crates.length) {
+      const crate = new T.Group();
+      const box = new T.Mesh(
+        new T.BoxGeometry(CRATE_HALF * 2, CRATE_HALF * 1.95, CRATE_HALF * 2),
+        new T.MeshStandardMaterial({
+          map: makeRivetedMetalTexture("#6b4b3e"),
+          roughness: 0.56,
+          metalness: 0.48,
+        }),
+      );
+      box.position.y = CRATE_HALF * 0.98;
+      box.castShadow = box.receiveShadow = true;
+      const stripe = new T.Mesh(
+        new T.BoxGeometry(CRATE_HALF * 2.04, 0.18, CRATE_HALF * 2.04),
+        new T.MeshStandardMaterial({ color: 0xf2b53b }),
+      );
+      stripe.position.y = CRATE_HALF * 1.25;
+      crate.add(box, stripe);
+      this.scene.add(crate);
+      this.crateMeshes.push(crate);
+    }
+    this.crateMeshes.forEach((mesh, idx) => {
+      const c = snap.crates[idx];
+      mesh.visible = !!c;
+      if (c) mesh.position.set(c.x, 0, c.z);
     });
+
+    // Update 3 Power Fuses (Shutdown task)
+    this.fuseMeshes.forEach((fg, idx) => {
+      const f = snap.fuses[idx];
+      fg.visible = snap.taskId === "shutdown" && !!f && !f.collected;
+      if (fg.visible && f) {
+        fg.position.set(f.x, 0.9 + Math.sin(this.clockMs * 0.005 + idx) * 0.16, f.z);
+        fg.rotation.y += dt * 1.9;
+      }
+    });
+
+    // Update Twin Switch Pads (Echo task)
+    this.switchAPad.visible = this.switchBPad.visible = snap.taskId === "echo";
+    if (snap.taskId === "echo") {
+      this.switchAPad.position.y = snap.switchAActive ? 0.05 : 0.14;
+      this.switchBPad.position.y = snap.switchBActive ? 0.05 : 0.14;
+      (this.switchAPad.material as T.MeshStandardMaterial).emissiveIntensity = snap.switchAActive ? 1.5 : 0.35;
+      (this.switchBPad.material as T.MeshStandardMaterial).emissiveIntensity = snap.switchBActive ? 1.5 : 0.35;
+    }
 
     if (snap.valveOpen) {
       this.valveWheel.rotation.y += dt * (snap.direction < 0 ? -4.5 : 4.5);
@@ -1815,12 +2592,37 @@ export class Factory3D {
     });
     this.craneTrolley.position.x = 5.0 + Math.sin(snap.time * 0.28) * 5.2;
 
-    // Animated Conveyor Belt ingots (reverse when rewinding!)
+    // Animated West & East Conveyor Belts (BOTH reverse smoothly when rewinding!)
     const beltSpeed = 1.4 * (snap.direction < 0 ? -1.6 : snap.direction === 0 ? 0 : 1);
     for (const ing of this.conveyorIngots) {
       ing.position.z += dt * beltSpeed;
       if (ing.position.z > 6.8) ing.position.z -= 11.4;
       if (ing.position.z < -4.6) ing.position.z += 11.4;
+    }
+    for (const box of this.eastBeltItems) {
+      box.position.x += dt * beltSpeed * 0.9;
+      if (box.position.x > 18.0) box.position.x -= 7.2;
+      if (box.position.x < 10.8) box.position.x += 7.2;
+    }
+
+    // Animate 6 Minecraft-style Factory Workers (patrol tied to snap.time so they walk BACKWARD on Rewind!)
+    for (const w of this.crew) {
+      const wave = Math.sin(snap.time * w.speed * Math.PI * 2 + w.phase);
+      const u = wave * 0.5 + 0.5;
+      const dir = Math.cos(snap.time * w.speed * Math.PI * 2 + w.phase);
+      const nx = w.ax + (w.bx - w.ax) * u;
+      const nz = w.az + (w.bz - w.az) * u;
+      const cheer = snap.rescued || (w.cheerOnVent && snap.valveOpen);
+      const hop = cheer && motion ? Math.abs(Math.sin(this.clockMs * 0.008 + w.phase)) * 0.25 : 0;
+      w.root.position.set(nx, w.y + hop, nz);
+      w.root.rotation.y = cheer
+        ? Math.atan2(snap.x - nx, snap.z - nz)
+        : Math.atan2((w.bx - w.ax) * dir, (w.bz - w.az) * dir);
+      const swing = motion && !cheer ? Math.sin(snap.time * 7 + w.phase) * 0.55 : 0;
+      w.legL.rotation.x = swing;
+      w.legR.rotation.x = -swing;
+      w.armL.rotation.x = cheer ? -2.4 + Math.sin(this.clockMs * 0.01) * 0.35 : -swing;
+      w.armR.rotation.x = cheer ? -2.4 - Math.sin(this.clockMs * 0.01) * 0.35 : swing;
     }
 
     if (snap.hintTarget && !snap.rescued) {
@@ -1836,7 +2638,7 @@ export class Factory3D {
     }
 
     for (const p of this.steamPuffs) {
-      p.mesh.visible = !p.valveOnly || snap.valveOpen;
+      p.mesh.visible = snap.mapId === "foundry" && (!p.valveOnly || snap.valveOpen);
       if (!p.mesh.visible) continue;
       p.age += dt * (snap.direction < 0 ? -1.4 : 1);
       if (p.age > p.life) p.age = 0;
@@ -1869,30 +2671,72 @@ export class Factory3D {
       this.dustPoints.rotation.y += dt * 0.02 * (snap.direction < 0 ? -1 : 1);
     }
 
-    // Dynamic game camera: Follow (low 3/4 action) / Shoulder (hero close) / Blueprint (wide overview)
-    const lookX = snap.walking ? Math.sin(snap.yaw) * 1.9 : 0;
-    const lookZ = snap.walking ? Math.cos(snap.yaw) * 1.1 : 0;
+    // Animate Keycard pickup, Cage Beacon & blinking Server Rack LEDs
+    if (snap.keyRequired && !snap.hasKey) {
+      const distToKey = Math.hypot(snap.x - snap.keyPos.x, snap.z - snap.keyPos.z);
+      // Visible up close or faintly glinting across the room in Setup/Blueprint!
+      this.keycard.visible = this.camMode === "blueprint" || distToKey < 10.5;
+      this.keycard.position.set(
+        snap.keyPos.x,
+        1.05 + Math.sin(this.clockMs * 0.005) * 0.16,
+        snap.keyPos.z,
+      );
+      this.keycard.rotation.y += dt * 2.4;
+    } else {
+      this.keycard.visible = false;
+    }
+    this.cageBeaconMat.color.setHex(
+      snap.rescued
+        ? 0x45f2c8
+        : Math.sin(this.clockMs * 0.009) > 0
+          ? 0xff4538
+          : 0x701c16,
+    );
+    this.serverLeds.forEach((m, idx) => {
+      const blink = Math.sin(this.clockMs * 0.004 + idx * 1.7) > -0.2;
+      m.color.setHex(
+        blink
+          ? idx % 3 === 0
+            ? 0x3ef0a0
+            : idx % 3 === 1
+              ? 0xffc857
+              : 0xff5a42
+          : 0x22292e,
+      );
+    });
+
+    // Dynamic game camera with TRUE 360° ORBIT (`camYaw` via mouse drag or J/L)!
+    const sinY = Math.sin(this.camYaw);
+    const cosY = Math.cos(this.camYaw);
+    const lookX = snap.walking ? Math.sin(snap.yaw) * 1.6 : 0;
+    const lookZ = snap.walking ? Math.cos(snap.yaw) * 1.0 : 0;
     let desiredTarget: T.Vector3;
     let desiredPos: T.Vector3;
     if (snap.rescued) {
       desiredTarget = new T.Vector3(SPOTS.worker.x - 2.6, 1.2, SPOTS.worker.z + 0.6);
       desiredPos = new T.Vector3(SPOTS.worker.x - 2.2, 6.4, SPOTS.worker.z + 9.2);
     } else if (this.camMode === "shoulder") {
-      desiredTarget = new T.Vector3(snap.x + lookX, snap.y + 1.45, snap.z - 1.4 + lookZ);
-      desiredPos = new T.Vector3(snap.x + lookX * 0.35, snap.y + 4.0, snap.z + 7.2);
+      const r = 7.4;
+      desiredTarget = new T.Vector3(snap.x + lookX * 0.4, snap.y + 1.5, snap.z + lookZ * 0.4);
+      desiredPos = new T.Vector3(
+        snap.x + sinY * r,
+        snap.y + 4.0,
+        snap.z + cosY * r,
+      );
     } else if (this.camMode === "blueprint") {
       desiredTarget = new T.Vector3(0, 0.7, 0);
       desiredPos = new T.Vector3(0, 22.0, 29.0);
     } else {
       const introEase = this.intro * this.intro;
-      desiredTarget = new T.Vector3(snap.x * 0.85 + lookX, snap.y + 1.35, snap.z * 0.65 - 0.8);
+      const r = 12.2 + introEase * 7.5;
+      desiredTarget = new T.Vector3(snap.x * 0.92 + lookX * 0.6, snap.y + 1.35, snap.z * 0.8 + lookZ * 0.4);
       desiredPos = new T.Vector3(
-        snap.x * 0.85 + lookX * 0.5 - introEase * 4.0,
-        snap.y + 6.8 + introEase * 6.0,
-        snap.z * 0.72 + 11.8 + introEase * 8.0,
+        snap.x * 0.92 + sinY * r,
+        snap.y + 6.9 + introEase * 6.0,
+        snap.z * 0.8 + cosY * r,
       );
     }
-    const lerp = Math.min(1, dt * (this.camMode === "shoulder" ? 6.0 : 4.2));
+    const lerp = Math.min(1, dt * (this.camMode === "shoulder" ? 6.5 : 4.8));
     this.camPos.lerp(desiredPos, lerp);
     this.camTarget.lerp(desiredTarget, lerp);
 
@@ -1915,6 +2759,7 @@ export function drawFactoryMinimap(
   canvas: HTMLCanvasElement,
   snap: FactorySnapshot,
   theme: FactoryTheme = "dark",
+  showKey = false,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -1995,17 +2840,34 @@ export function drawFactoryMinimap(
     mapZ(MEZZANINE.z1) - mapZ(MEZZANINE.z0),
   );
 
-  for (const wall of WALLS) {
-    ctx.fillStyle = wall.glass
-      ? "rgba(80,190,220,0.48)"
-      : wall.label === "boiler"
-        ? "#c45a28"
-        : bright
-          ? "#556470"
-          : "#4d5963";
+  for (const wall of snap.walls) {
+    ctx.fillStyle =
+      wall.label === "custom"
+        ? "#c24c2f"
+        : wall.glass
+          ? "rgba(80,190,220,0.48)"
+          : wall.label === "boiler"
+            ? "#c45a28"
+            : bright
+              ? "#556470"
+              : "#4d5963";
     const x0 = mapX(wall.x0),
       z0 = mapZ(wall.z0);
     ctx.fillRect(x0, z0, Math.max(2, mapX(wall.x1) - x0), Math.max(2, mapZ(wall.z1) - z0));
+  }
+  if (snap.taskId === "shutdown") {
+    for (const f of snap.fuses) {
+      if (!f.collected) {
+        ctx.fillStyle = "#16c8e8";
+        ctx.fillRect(mapX(f.x) - 3.5, mapZ(f.z) - 3.5, 7, 7);
+      }
+    }
+  }
+  if (snap.taskId === "echo") {
+    ctx.fillStyle = snap.switchAActive ? "#16c8e8" : "#447788";
+    ctx.fillRect(mapX(TASK_SPOTS.switchA.x) - 5, mapZ(TASK_SPOTS.switchA.z) - 5, 10, 10);
+    ctx.fillStyle = snap.switchBActive ? "#f2b729" : "#886f33";
+    ctx.fillRect(mapX(TASK_SPOTS.switchB.x) - 5, mapZ(TASK_SPOTS.switchB.z) - 5, 10, 10);
   }
 
   ctx.fillStyle = snap.doorOpen > 0.7 ? "#2bc49f" : "#ff4b3d";
@@ -2069,8 +2931,12 @@ export function drawFactoryMinimap(
   ctx.fill();
   ctx.restore();
 
+  if (showKey && snap.keyRequired && !snap.hasKey) {
+    dot(snap.keyPos.x, snap.keyPos.z, 4, "#f2b729");
+  }
+
   ctx.fillStyle = bright ? "rgba(25,40,52,0.82)" : "rgba(220,240,246,0.78)";
   ctx.font = "9px monospace";
   ctx.fillText("DECK 04 MAP", 6, 11);
-  ctx.fillText(`${(LOOP_SECONDS - snap.time).toFixed(1)}s`, w - 31, 11);
+  ctx.fillText(`${(snap.durationSec - snap.time).toFixed(1)}s`, w - 31, 11);
 }
