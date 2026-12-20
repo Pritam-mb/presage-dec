@@ -268,7 +268,6 @@ export function installAdventure(
       $("rooms-start").hidden = true;
       $("ad-start").hidden = false;
       $("ad-start").textContent = "Resume investigation";
-      document.querySelector<HTMLDetailsElement>(".mission-extras")!.open = false;
     }
   }
 

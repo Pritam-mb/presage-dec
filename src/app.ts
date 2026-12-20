@@ -159,7 +159,7 @@ window.onkeydown = (e) => {
     }
     return;
   }
-  if (!$("landing").hidden || proof.active || adventure.active || crusher.active || ferry.active || shiftGame.active) return;
+  if (proof.active || adventure.active || crusher.active || ferry.active || shiftGame.active) return;
   if (e.code === "Escape" && comparing) inspect(false);
   if (e.code === "Space" && e.target === scrub) {
     e.preventDefault();

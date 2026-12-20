@@ -13,6 +13,7 @@ import {
 } from "./factory-sim.ts";
 
 export type FactoryTheme = "dark" | "bright";
+export type FactoryCamMode = "follow" | "shoulder" | "blueprint";
 
 function makeCanvasTexture(
   w: number,
@@ -38,38 +39,35 @@ function makeFloorTexture(bright: boolean) {
     256,
     256,
     (ctx, w, h) => {
-      ctx.fillStyle = bright ? "#cfd6db" : "#262b30";
+      // Cream architectural print floor (paper) vs dark charcoal steel (night shift)
+      ctx.fillStyle = bright ? "#f2f1eb" : "#22272c";
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = bright ? "#aeb8bf" : "#161a1d";
-      ctx.lineWidth = 4;
-      ctx.strokeRect(2, 2, w - 4, h - 4);
-      ctx.strokeStyle = bright ? "#dde3e7" : "#323940";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = bright ? "#b9c3ca" : "#394148";
-      for (let y = 20; y < h - 12; y += 24) {
-        for (let x = 20; x < w - 12; x += 24) {
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.rotate(((x + y) % 48 === 0 ? 1 : -1) * Math.PI * 0.25);
-          ctx.fillRect(-5, -1.5, 10, 3);
-          ctx.restore();
-        }
-      }
-      ctx.fillStyle = bright ? "#939fa8" : "#485159";
+      ctx.strokeStyle = bright ? "#1d202226" : "#121619";
+      ctx.lineWidth = bright ? 2 : 4;
+      ctx.strokeRect(1, 1, w - 2, h - 2);
+      ctx.strokeStyle = bright ? "#1d202210" : "#2e353b";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 0);
+      ctx.lineTo(w / 2, h);
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+      // Subtle registration corner dots
+      ctx.fillStyle = bright ? "#1d202235" : "#444d55";
       for (const [rx, ry] of [
-        [14, 14],
-        [w - 14, 14],
-        [14, h - 14],
-        [w - 14, h - 14],
+        [12, 12],
+        [w - 12, 12],
+        [12, h - 12],
+        [w - 12, h - 12],
       ]) {
         ctx.beginPath();
-        ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
+        ctx.arc(rx, ry, bright ? 2 : 3, 0, Math.PI * 2);
         ctx.fill();
       }
     },
-    13,
-    9,
+    14,
+    10,
   );
 }
 
@@ -373,6 +371,7 @@ export class Factory3D {
   private clockMs = 0;
   private intro = 1;
   private theme: FactoryTheme = "dark";
+  private camMode: FactoryCamMode = "follow";
   private resizeObs: ResizeObserver;
 
   // Theme-sensitive refs
@@ -409,6 +408,7 @@ export class Factory3D {
   private pressGlowMat!: T.MeshStandardMaterial;
   private breakerLever!: T.Group;
   private turbineCoils: T.Group[] = [];
+  private trussGroup = new T.Group();
   private cageBars!: T.Group;
   private gaugeNeedle!: T.Mesh;
   private boilerFireLight!: T.PointLight;
@@ -499,7 +499,7 @@ export class Factory3D {
     this.beacon.add(cone);
     this.scene.add(this.beacon);
 
-    this.setTheme("dark");
+    this.setTheme("bright");
     this.resize();
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.resizeObs.observe(host);
@@ -508,22 +508,22 @@ export class Factory3D {
   setTheme(theme: FactoryTheme) {
     this.theme = theme;
     const bright = theme === "bright";
-    const bg = bright ? 0xd7e2e8 : 0x131a20;
+    const bg = bright ? 0xf2f1eb : 0x131a20;
     this.scene.background = new T.Color(bg);
-    this.scene.fog = new T.FogExp2(bg, bright ? 0.011 : 0.017);
-    this.renderer.toneMappingExposure = bright ? 1.06 : 1.15;
+    this.scene.fog = new T.FogExp2(bg, bright ? 0.01 : 0.017);
+    this.renderer.toneMappingExposure = bright ? 1.04 : 1.15;
 
-    this.hemi.color.setHex(bright ? 0xffffff : 0xaad0e6);
-    this.hemi.groundColor.setHex(bright ? 0x8d8f8b : 0x3f3126);
-    this.hemi.intensity = bright ? 1.65 : 1.45;
+    this.hemi.color.setHex(bright ? 0xfafaf6 : 0xaad0e6);
+    this.hemi.groundColor.setHex(bright ? 0xc2beb5 : 0x3f3126);
+    this.hemi.intensity = bright ? 1.7 : 1.45;
 
-    this.sun.color.setHex(bright ? 0xfff5e0 : 0xd2ecfa);
-    this.sun.intensity = bright ? 2.45 : 1.9;
-    this.rim.intensity = bright ? 0.5 : 0.72;
+    this.sun.color.setHex(bright ? 0xfff8ec : 0xd2ecfa);
+    this.sun.intensity = bright ? 2.25 : 1.9;
+    this.rim.intensity = bright ? 0.35 : 0.72;
 
     this.floorMat.map = bright ? this.brightFloorTex : this.darkFloorTex;
-    this.floorMat.roughness = bright ? 0.72 : 0.64;
-    this.floorMat.metalness = bright ? 0.22 : 0.52;
+    this.floorMat.roughness = bright ? 0.88 : 0.64;
+    this.floorMat.metalness = bright ? 0.06 : 0.52;
     this.floorMat.needsUpdate = true;
 
     this.northWallMat.map = bright ? this.brightWallTex : this.darkWallTex;
@@ -531,22 +531,29 @@ export class Factory3D {
     this.sideWallMat.map = bright ? this.brightSideTex : this.darkSideTex;
     this.sideWallMat.needsUpdate = true;
 
-    this.windowMat.color.setHex(bright ? 0xf2fbff : 0x5c8b9c);
+    this.windowMat.color.setHex(bright ? 0xffffff : 0x5c8b9c);
     this.lampLights.forEach((l) => {
-      l.intensity = bright ? 4 : 15;
+      l.intensity = bright ? 1.5 : 15;
     });
     this.lampCones.forEach((m) => {
-      m.opacity = bright ? 0.01 : 0.024;
+      m.opacity = bright ? 0 : 0.024;
     });
-    this.dustMat.color.setHex(bright ? 0xffffff : 0xffe4b8);
-    this.dustMat.opacity = bright ? 0.35 : 0.5;
+    this.dustMat.color.setHex(bright ? 0x45484a : 0xffe4b8);
+    this.dustMat.opacity = bright ? 0.18 : 0.45;
     for (const s of this.stencilMats) {
       s.mat.map = bright ? s.brightTex : s.darkTex;
       s.mat.needsUpdate = true;
     }
     for (const m of this.festoonMats) {
-      m.color.setHex(bright ? 0xffe29e : 0xffcc6b);
+      m.color.setHex(bright ? 0xc8a468 : 0xffcc6b);
     }
+  }
+
+  setCameraMode(mode: FactoryCamMode) {
+    this.camMode = mode;
+    this.trussGroup.visible = mode !== "blueprint";
+    this.camera.fov = mode === "shoulder" ? 50 : mode === "follow" ? 44 : 38;
+    this.camera.updateProjectionMatrix();
   }
 
   private resize() {
@@ -637,9 +644,9 @@ export class Factory3D {
     this.darkFloorTex = makeFloorTexture(false);
     this.brightFloorTex = makeFloorTexture(true);
     this.darkWallTex = makeRivetedMetalTexture("#262f37");
-    this.brightWallTex = makeRivetedMetalTexture("#bcc7cf");
+    this.brightWallTex = makeRivetedMetalTexture("#e4e2da");
     this.darkSideTex = makeRivetedMetalTexture("#364048");
-    this.brightSideTex = makeRivetedMetalTexture("#c8d1d7");
+    this.brightSideTex = makeRivetedMetalTexture("#ebe9e2");
     const hazardTex = makeHazardTexture(6);
 
     this.floorMat = new T.MeshStandardMaterial({
@@ -647,17 +654,17 @@ export class Factory3D {
       roughness: 0.64,
       metalness: 0.52,
     });
-    const floor = new T.Mesh(new T.BoxGeometry(31.6, 0.6, 18.8), this.floorMat);
+    const floor = new T.Mesh(new T.BoxGeometry(40.8, 0.6, 24.0), this.floorMat);
     floor.position.y = -0.3;
     floor.receiveShadow = true;
     this.scene.add(floor);
 
     // Hazard balcony apron
     const apron = new T.Mesh(
-      new T.BoxGeometry(31.8, 0.28, 0.44),
+      new T.BoxGeometry(41.0, 0.28, 0.44),
       new T.MeshStandardMaterial({ map: hazardTex, roughness: 0.65 }),
     );
-    apron.position.set(0, -0.09, 9.2);
+    apron.position.set(0, -0.09, 11.8);
     this.scene.add(apron);
 
     // Low front handrail
@@ -666,13 +673,13 @@ export class Factory3D {
       roughness: 0.45,
       metalness: 0.45,
     });
-    for (let x = -15; x <= 15; x += 3.0) {
+    for (let x = -19.5; x <= 19.5; x += 3.25) {
       const post = new T.Mesh(new T.BoxGeometry(0.11, 0.56, 0.11), railMat);
-      post.position.set(x, 0.28, 9.05);
+      post.position.set(x, 0.28, 11.6);
       this.scene.add(post);
     }
-    const topRail = new T.Mesh(new T.BoxGeometry(30.4, 0.08, 0.08), railMat);
-    topRail.position.set(0, 0.52, 9.05);
+    const topRail = new T.Mesh(new T.BoxGeometry(39.4, 0.08, 0.08), railMat);
+    topRail.position.set(0, 0.52, 11.6);
     this.scene.add(topRail);
 
     // North wall with tall clerestory skylight windows
@@ -682,10 +689,10 @@ export class Factory3D {
       metalness: 0.4,
     });
     const northWall = new T.Mesh(
-      new T.BoxGeometry(32.2, 8.8, 0.6),
+      new T.BoxGeometry(41.4, 9.6, 0.6),
       this.northWallMat,
     );
-    northWall.position.set(0, 4.1, -9.2);
+    northWall.position.set(0, 4.5, -11.7);
     northWall.receiveShadow = true;
     this.scene.add(northWall);
 
@@ -695,14 +702,14 @@ export class Factory3D {
       roughness: 0.52,
       metalness: 0.72,
     });
-    for (let x = -12.5; x <= 12.5; x += 5.0) {
-      const win = new T.Mesh(new T.PlaneGeometry(3.4, 2.2), this.windowMat);
-      win.position.set(x, 6.0, -8.87);
+    for (let x = -15.5; x <= 15.5; x += 5.2) {
+      const win = new T.Mesh(new T.PlaneGeometry(3.6, 2.5), this.windowMat);
+      win.position.set(x, 6.4, -11.37);
       this.scene.add(win);
-      const m1 = new T.Mesh(new T.BoxGeometry(0.09, 2.25, 0.12), darkSteel);
-      m1.position.set(x, 6.0, -8.84);
-      const m2 = new T.Mesh(new T.BoxGeometry(3.45, 0.09, 0.12), darkSteel);
-      m2.position.set(x, 6.0, -8.84);
+      const m1 = new T.Mesh(new T.BoxGeometry(0.09, 2.55, 0.12), darkSteel);
+      m1.position.set(x, 6.4, -11.34);
+      const m2 = new T.Mesh(new T.BoxGeometry(3.65, 0.09, 0.12), darkSteel);
+      m2.position.set(x, 6.4, -11.34);
       this.scene.add(m1, m2);
     }
 
@@ -712,43 +719,50 @@ export class Factory3D {
       roughness: 0.6,
       metalness: 0.5,
     });
-    for (const sx of [-15.5, 15.5]) {
+    for (const sx of [-20.1, 20.1]) {
       const side = new T.Mesh(
-        new T.BoxGeometry(0.6, 5.8, 18.8),
+        new T.BoxGeometry(0.6, 6.4, 24.0),
         this.sideWallMat,
       );
-      side.position.set(sx, 2.6, 0);
+      side.position.set(sx, 2.9, 0);
       side.receiveShadow = side.castShadow = true;
       this.scene.add(side);
     }
 
-    // Steel columns along north wall
-    for (const cx of [-14.8, -7.8, -1.8, 4.4, 10.2, 14.8]) {
-      const col = new T.Mesh(new T.BoxGeometry(0.5, 8.6, 0.56), darkSteel);
-      col.position.set(cx, 4.0, -8.8);
+    // Steel columns & overhead roof truss arches (hidden in Blueprint overview)
+    for (const cx of [-19.2, -9.8, -2.0, 6.2, 13.5, 19.2]) {
+      const col = new T.Mesh(new T.BoxGeometry(0.54, 9.4, 0.58), darkSteel);
+      col.position.set(cx, 4.4, -11.25);
       col.castShadow = true;
       this.scene.add(col);
     }
+    this.trussGroup = new T.Group();
+    for (const ax of [-11.5, 0.0, 11.5]) {
+      const arch = new T.Mesh(new T.BoxGeometry(0.28, 0.32, 22.8), darkSteel);
+      arch.position.set(ax, 9.0, -0.1);
+      this.trussGroup.add(arch);
+    }
+    this.scene.add(this.trussGroup);
 
-    // Overhead Gantry Crane spanning entire 32m deck
-    for (const gz of [-5.8, -3.4]) {
-      const beam = new T.Mesh(new T.BoxGeometry(31.0, 0.36, 0.36), darkSteel);
-      beam.position.set(0, 6.8, gz);
+    // Overhead Gantry Crane spanning entire 41m deck
+    for (const gz of [-6.8, -4.2]) {
+      const beam = new T.Mesh(new T.BoxGeometry(39.6, 0.38, 0.38), darkSteel);
+      beam.position.set(0, 7.2, gz);
       this.scene.add(beam);
     }
     this.craneTrolley = new T.Group();
-    const bridge = new T.Mesh(new T.BoxGeometry(0.75, 0.32, 2.8), railMat);
-    const hoist = new T.Mesh(new T.BoxGeometry(0.85, 0.46, 0.85), darkSteel);
+    const bridge = new T.Mesh(new T.BoxGeometry(0.78, 0.34, 3.0), railMat);
+    const hoist = new T.Mesh(new T.BoxGeometry(0.88, 0.48, 0.88), darkSteel);
     hoist.position.y = -0.35;
-    const cable = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 2.8, 6), darkSteel);
-    cable.position.y = -1.85;
+    const cable = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 3.0, 6), darkSteel);
+    cable.position.y = -1.95;
     const hook = new T.Mesh(
-      new T.TorusGeometry(0.24, 0.06, 8, 12, Math.PI * 1.4),
+      new T.TorusGeometry(0.25, 0.06, 8, 12, Math.PI * 1.4),
       railMat,
     );
-    hook.position.y = -3.3;
+    hook.position.y = -3.45;
     this.craneTrolley.add(bridge, hoist, cable, hook);
-    this.craneTrolley.position.set(5.5, 7.0, -4.6);
+    this.craneTrolley.position.set(7.5, 7.4, -5.5);
     this.scene.add(this.craneTrolley);
 
     // Interior walls from FACTORY sim
@@ -830,10 +844,10 @@ export class Factory3D {
       this.scene.add(m);
     };
     addStencil("VALVE A", SPOTS.valveA.x, SPOTS.valveA.z + 2.35, "rgba(110,235,250,0.85)", "rgba(14,116,132,0.92)");
-    addStencil("PLATE B", SPOTS.plateB.x, SPOTS.plateB.z + 2.0, "rgba(255,204,102,0.88)", "rgba(140,86,8,0.92)");
-    addStencil("BREAKER", SPOTS.breaker.x, SPOTS.breaker.z + 1.8, "rgba(255,204,102,0.88)", "rgba(140,86,8,0.92)");
-    addStencil("PRESS", SPOTS.press.x, 8.0, "rgba(255,112,92,0.88)", "rgba(168,32,20,0.92)");
-    addStencil("GATE", SPOTS.gateSwitch.x, SPOTS.gateSwitch.z + 1.75, "rgba(95,245,210,0.88)", "rgba(16,120,96,0.92)");
+    addStencil("PLATE B", SPOTS.plateB.x, SPOTS.plateB.z + 2.1, "rgba(255,204,102,0.88)", "rgba(140,86,8,0.92)");
+    addStencil("BREAKER", SPOTS.breaker.x, SPOTS.breaker.z + 1.9, "rgba(255,204,102,0.88)", "rgba(140,86,8,0.92)");
+    addStencil("PRESS", SPOTS.press.x, 10.35, "rgba(255,112,92,0.88)", "rgba(168,32,20,0.92)");
+    addStencil("GATE", SPOTS.gateSwitch.x, SPOTS.gateSwitch.z + 1.9, "rgba(95,245,210,0.88)", "rgba(16,120,96,0.92)");
 
     // Floating dust motes
     const dustCount = 110;
@@ -938,9 +952,9 @@ export class Factory3D {
     boiler.add(this.gaugeNeedle);
 
     // Overhead copper steam header pipe linking Boiler east toward Presses
-    const headerPipe = new T.Mesh(new T.CylinderGeometry(0.18, 0.18, 11.2, 12), copperMat);
+    const headerPipe = new T.Mesh(new T.CylinderGeometry(0.18, 0.18, 15.2, 12), copperMat);
     headerPipe.rotation.z = Math.PI / 2;
-    headerPipe.position.set(6.4, 4.4, -0.3);
+    headerPipe.position.set(8.4, 4.6, -0.3);
     boiler.add(headerPipe);
 
     for (const sx of [-1.05, 1.05]) {
@@ -963,58 +977,58 @@ export class Factory3D {
     this.scene.add(boiler);
 
     // === 2. GIANT FLYWHEEL + PINION + PULLEY GEAR (North Wall) ===
-    this.flywheel = buildGear(2.9, 20, 0.42, ironMat);
-    this.flywheel.position.set(-5.0, 3.2, -8.5);
+    this.flywheel = buildGear(3.3, 20, 0.44, ironMat);
+    this.flywheel.position.set(-6.8, 3.6, -10.9);
     this.scene.add(this.flywheel);
-    this.pinion = buildGear(1.18, 10, 0.45, brassMat);
-    this.pinion.position.set(-1.1, 1.9, -8.42);
+    this.pinion = buildGear(1.32, 10, 0.46, brassMat);
+    this.pinion.position.set(-2.3, 2.2, -10.82);
     this.scene.add(this.pinion);
-    this.pulleyGear = buildGear(1.65, 14, 0.36, copperMat);
-    this.pulleyGear.position.set(2.4, 4.4, -8.5);
+    this.pulleyGear = buildGear(1.9, 14, 0.38, copperMat);
+    this.pulleyGear.position.set(3.2, 4.9, -10.9);
     this.scene.add(this.pulleyGear);
 
     // === 3. GIANT INDUSTRIAL EXHAUST FAN (East Wall) ===
-    const fanRing = new T.Mesh(new T.TorusGeometry(2.3, 0.25, 12, 28), ironMat);
+    const fanRing = new T.Mesh(new T.TorusGeometry(2.6, 0.28, 12, 28), ironMat);
     fanRing.rotation.y = Math.PI / 2;
-    fanRing.position.set(15.1, 3.1, 2.0);
+    fanRing.position.set(19.6, 3.5, 2.6);
     this.scene.add(fanRing);
     this.exhaustFan = new T.Group();
-    this.exhaustFan.position.set(15.0, 3.1, 2.0);
-    const hub = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 0.36, 14), brassMat);
+    this.exhaustFan.position.set(19.5, 3.5, 2.6);
+    const hub = new T.Mesh(new T.CylinderGeometry(0.48, 0.48, 0.38, 14), brassMat);
     hub.rotation.z = Math.PI / 2;
     this.exhaustFan.add(hub);
     for (let i = 0; i < 6; i++) {
-      const blade = new T.Mesh(new T.BoxGeometry(0.08, 1.9, 0.52), ironMat);
+      const blade = new T.Mesh(new T.BoxGeometry(0.08, 2.15, 0.56), ironMat);
       const a = (i / 6) * Math.PI * 2;
-      blade.position.set(0, Math.sin(a) * 1.15, Math.cos(a) * 1.15);
+      blade.position.set(0, Math.sin(a) * 1.25, Math.cos(a) * 1.25);
       blade.rotation.x = a;
       this.exhaustFan.add(blade);
     }
     this.scene.add(this.exhaustFan);
 
     // === 4. ANIMATED WEST CONVEYOR BELT ===
-    const beltLen = 9.0;
-    const beltFrame = new T.Mesh(new T.BoxGeometry(1.5, 0.52, beltLen), ironMat);
-    beltFrame.position.set(-14.0, 0.26, 0.8);
+    const beltLen = 11.4;
+    const beltFrame = new T.Mesh(new T.BoxGeometry(1.6, 0.52, beltLen), ironMat);
+    beltFrame.position.set(-18.2, 0.26, 1.2);
     beltFrame.castShadow = beltFrame.receiveShadow = true;
     this.scene.add(beltFrame);
     const beltTop = new T.Mesh(
-      new T.BoxGeometry(1.18, 0.08, beltLen - 0.2),
+      new T.BoxGeometry(1.24, 0.08, beltLen - 0.2),
       new T.MeshStandardMaterial({ color: 0x1b1e21, roughness: 0.9 }),
     );
-    beltTop.position.set(-14.0, 0.55, 0.8);
+    beltTop.position.set(-18.2, 0.55, 1.2);
     this.scene.add(beltTop);
-    const ingotGeo = new T.BoxGeometry(0.76, 0.34, 0.95);
+    const ingotGeo = new T.BoxGeometry(0.8, 0.34, 1.0);
     const ingotMat = new T.MeshStandardMaterial({
-      color: 0xd9874a,
-      emissive: 0x5c2408,
-      emissiveIntensity: 0.45,
-      roughness: 0.38,
-      metalness: 0.72,
+      color: 0xc26e3a,
+      emissive: 0x4f1e06,
+      emissiveIntensity: 0.4,
+      roughness: 0.42,
+      metalness: 0.68,
     });
     for (let i = 0; i < 5; i++) {
       const ing = new T.Mesh(ingotGeo, ingotMat);
-      ing.position.set(-14.0, 0.75, -3.2 + i * 2.0);
+      ing.position.set(-18.2, 0.75, -3.4 + i * 2.25);
       ing.castShadow = true;
       this.scene.add(ing);
       this.conveyorIngots.push(ing);
@@ -1022,18 +1036,18 @@ export class Factory3D {
 
     // === 5. CAUSAL FLOOR CONDUITS ===
     this.steamPipeMat = new T.MeshStandardMaterial({
-      color: 0xd94f3a,
-      emissive: 0x6b1e10,
-      emissiveIntensity: 0.7,
-      roughness: 0.35,
-      metalness: 0.6,
+      color: 0xc24c2f,
+      emissive: 0x5c1a0e,
+      emissiveIntensity: 0.65,
+      roughness: 0.38,
+      metalness: 0.55,
     });
     this.scene.add(
       makeFloorConduit(
         [
           [SPOTS.valveA.x, SPOTS.valveA.z],
-          [-9.8, 7.1],
-          [6.2, 7.1],
+          [-11.8, 9.2],
+          [8.6, 9.2],
           [SPOTS.press.x, SPOTS.press.z + 1.0],
           [SPOTS.press2.x, SPOTS.press.z + 1.0],
         ],
@@ -1042,37 +1056,37 @@ export class Factory3D {
     );
 
     this.plateConduitMat = new T.MeshStandardMaterial({
-      color: 0xd99b26,
-      emissive: 0x573b08,
-      emissiveIntensity: 0.5,
-      roughness: 0.35,
-      metalness: 0.6,
+      color: 0xc98f24,
+      emissive: 0x4f3506,
+      emissiveIntensity: 0.45,
+      roughness: 0.38,
+      metalness: 0.55,
     });
     this.scene.add(
       makeFloorConduit(
         [
           [SPOTS.plateB.x, SPOTS.plateB.z],
-          [3.1, 5.8],
-          [3.1, -2.0],
-          [SPOTS.door.x - 1.6, SPOTS.door.z],
+          [4.2, 7.6],
+          [4.2, -2.6],
+          [SPOTS.door.x - 1.7, SPOTS.door.z],
         ],
         this.plateConduitMat,
       ),
     );
 
     this.powerConduitMat = new T.MeshStandardMaterial({
-      color: 0x5a656e,
+      color: 0x525d66,
       emissive: 0x0a0d0f,
-      emissiveIntensity: 0.4,
-      roughness: 0.4,
-      metalness: 0.65,
+      emissiveIntensity: 0.35,
+      roughness: 0.42,
+      metalness: 0.62,
     });
     this.scene.add(
       makeFloorConduit(
         [
           [SPOTS.breaker.x, SPOTS.breaker.z],
-          [-9.4, -7.6],
-          [6.2, -7.6],
+          [-12.6, -9.8],
+          [8.6, -9.8],
           [SPOTS.gateSwitch.x, SPOTS.gateSwitch.z],
         ],
         this.powerConduitMat,
@@ -1086,46 +1100,46 @@ export class Factory3D {
       kind: "steam" | "plate" | "power",
       count: number,
     ) => {
-      const geo = new T.SphereGeometry(0.18, 10, 10);
+      const geo = new T.SphereGeometry(0.19, 10, 10);
       const mat = new T.MeshBasicMaterial({ color });
       for (let i = 0; i < count; i++) {
         const mesh = new T.Mesh(geo, mat);
-        mesh.position.y = 0.22;
+        mesh.position.y = 0.24;
         this.scene.add(mesh);
-        this.energyPulses.push({ mesh, path, speed: 0.28, t: i / count, kind });
+        this.energyPulses.push({ mesh, path, speed: 0.24, t: i / count, kind });
       }
     };
     addPulses(
       [
         [SPOTS.valveA.x, SPOTS.valveA.z],
-        [-9.8, 7.1],
-        [6.2, 7.1],
+        [-11.8, 9.2],
+        [8.6, 9.2],
         [SPOTS.press.x, SPOTS.press.z + 1.0],
         [SPOTS.press2.x, SPOTS.press.z + 1.0],
       ],
-      0x6ff5ff,
+      0x4ceaff,
       "steam",
       3,
     );
     addPulses(
       [
         [SPOTS.plateB.x, SPOTS.plateB.z],
-        [3.1, 5.8],
-        [3.1, -2.0],
-        [SPOTS.door.x - 1.6, SPOTS.door.z],
+        [4.2, 7.6],
+        [4.2, -2.6],
+        [SPOTS.door.x - 1.7, SPOTS.door.z],
       ],
-      0x58ffd2,
+      0x45f2c8,
       "plate",
       2,
     );
     addPulses(
       [
         [SPOTS.breaker.x, SPOTS.breaker.z],
-        [-9.4, -7.6],
-        [6.2, -7.6],
+        [-12.6, -9.8],
+        [8.6, -9.8],
         [SPOTS.gateSwitch.x, SPOTS.gateSwitch.z],
       ],
-      0xffd86e,
+      0xffd05c,
       "power",
       3,
     );
@@ -1177,9 +1191,9 @@ export class Factory3D {
     this.platePad.receiveShadow = true;
     this.scene.add(this.platePad);
 
-    // === 8. PUSHABLE STEEL CRATES (3) ===
-    const crateColors = ["#5a6b78", "#6c6256", "#4c6260"];
-    for (let i = 0; i < 3; i++) {
+    // === 8. PUSHABLE STEEL CRATES (4) ===
+    const crateColors = ["#49535c", "#5b564e", "#435453", "#505052"];
+    for (let i = 0; i < 4; i++) {
       const crate = new T.Group();
       const box = new T.Mesh(
         new T.BoxGeometry(CRATE_HALF * 2, CRATE_HALF * 1.95, CRATE_HALF * 2),
@@ -1307,9 +1321,9 @@ export class Factory3D {
     brk.add(this.breakerLever);
     this.scene.add(brk);
 
-    for (const tx of [-12.2, -6.2]) {
+    for (const tx of [-15.8, -8.8]) {
       const coil = new T.Group();
-      coil.position.set(tx, 0, -6.9);
+      coil.position.set(tx, 0, -8.6);
       const base = new T.Mesh(new T.CylinderGeometry(0.75, 0.9, 0.6, 14), ironMat);
       base.position.y = 0.3;
       coil.add(base);
@@ -1510,15 +1524,15 @@ export class Factory3D {
     cPipe.rotation.x = 0.62;
     this.scene.add(cPipe);
 
-    // Warm Edison Festoon String Lights draped across upper rafters (cozy diorama charm!)
+    // Warm Edison Festoon String Lights kept high along north rafters (never blocks Follow camera!)
     const wireMat = new T.MeshBasicMaterial({ color: 0x20252a });
     const bulbGeo = new T.SphereGeometry(0.14, 10, 10);
-    for (const [zStart, yTop] of [[-7.2, 6.2], [6.6, 5.4]] as [number, number][]) {
+    for (const [zStart, yTop] of [[-9.6, 7.6], [-2.8, 8.2]] as [number, number][]) {
       const pts: T.Vector3[] = [];
-      for (let i = 0; i <= 14; i++) {
-        const u = i / 14;
-        const x = -14.2 + u * 28.4;
-        const sag = Math.sin(u * Math.PI) * 0.65;
+      for (let i = 0; i <= 16; i++) {
+        const u = i / 16;
+        const x = -18.8 + u * 37.6;
+        const sag = Math.sin(u * Math.PI) * 0.72;
         pts.push(new T.Vector3(x, yTop - sag, zStart));
       }
       const curve = new T.CatmullRomCurve3(pts);
@@ -1535,38 +1549,59 @@ export class Factory3D {
   }
 
   private buildProps() {
-    // Lived-in industrial storytelling: oil drums, pallets & safety bollards
-    const drumCoords: [number, number, number][] = [
-      [-13.8, 7.6, 0xb83c2c],
-      [-12.8, 7.8, 0xd49628],
-      [-13.3, 6.7, 0x2d7f8c],
-      [13.8, 7.5, 0xd49628],
-      [12.8, 7.7, 0xb83c2c],
-    ];
-    for (const [dx, dz, hex] of drumCoords) {
-      const d = new T.Mesh(
-        new T.CylinderGeometry(0.38, 0.38, 1.05, 14),
-        new T.MeshStandardMaterial({ color: hex, roughness: 0.45, metalness: 0.4 }),
-      );
-      d.position.set(dx, 0.525, dz);
-      d.castShadow = d.receiveShadow = true;
-      this.scene.add(d);
+    // Authentic monochrome foundry props: riveted cable spools, iron gear racks & pallets
+    const ironMat = new T.MeshStandardMaterial({
+      color: 0x353a3e,
+      roughness: 0.58,
+      metalness: 0.62,
+    });
+    const cableMat = new T.MeshStandardMaterial({
+      color: 0x202326,
+      roughness: 0.78,
+      metalness: 0.3,
+    });
+    const rimMat = new T.MeshStandardMaterial({
+      color: 0x8b867b,
+      roughness: 0.65,
+      metalness: 0.28,
+    });
+    // Heavy cable spools (SW & SE corners)
+    for (const [sx, sz, s] of [
+      [-16.4, 9.6, 1.0],
+      [-14.8, 10.1, 0.74],
+      [17.2, 9.4, 0.95],
+    ] as [number, number, number][]) {
+      const sp = new T.Group();
+      sp.position.set(sx, 0, sz);
+      const flangeBot = new T.Mesh(new T.CylinderGeometry(0.68 * s, 0.68 * s, 0.1 * s, 18), rimMat);
+      flangeBot.position.y = 0.05 * s;
+      const core = new T.Mesh(new T.CylinderGeometry(0.42 * s, 0.42 * s, 0.85 * s, 16), cableMat);
+      core.position.y = 0.5 * s;
+      const flangeTop = flangeBot.clone();
+      flangeTop.position.y = 0.95 * s;
+      flangeBot.castShadow = core.castShadow = flangeTop.castShadow = true;
+      sp.add(flangeBot, core, flangeTop);
+      this.scene.add(sp);
     }
 
-    // Chunky Lego-style shipping pallet stack (SE corner)
-    const woodMat = new T.MeshStandardMaterial({ color: 0xb08448, roughness: 0.78 });
-    for (let i = 0; i < 3; i++) {
-      const p = new T.Mesh(new T.BoxGeometry(1.75, 0.18, 1.35), woodMat);
-      p.position.set(13.2, 0.09 + i * 0.2, 5.2);
-      p.rotation.y = i * 0.06;
-      p.castShadow = p.receiveShadow = true;
-      this.scene.add(p);
+    // Iron gear rack standing near east wall
+    const rack = new T.Group();
+    rack.position.set(17.6, 0, 6.2);
+    const rBase = new T.Mesh(new T.BoxGeometry(0.85, 0.16, 2.2), ironMat);
+    rBase.position.y = 0.08;
+    rack.add(rBase);
+    for (let i = -0.7; i <= 0.7; i += 0.7) {
+      const spare = buildGear(0.55, 10, 0.16, i === 0 ? rimMat : ironMat);
+      spare.rotation.y = Math.PI / 2;
+      spare.position.set(0, 0.72, i);
+      rack.add(spare);
     }
+    this.scene.add(rack);
 
-    const bollardMat = new T.MeshStandardMaterial({ color: 0xe6a825, roughness: 0.4 });
+    // Subtle charcoal safety bollards along Conveyor
     for (const bz of [-3.4, -0.8, 1.8, 4.4]) {
-      const b = new T.Mesh(new T.CylinderGeometry(0.11, 0.13, 0.65, 10), bollardMat);
-      b.position.set(-12.75, 0.325, bz);
+      const b = new T.Mesh(new T.CylinderGeometry(0.1, 0.12, 0.62, 10), ironMat);
+      b.position.set(-16.9, 0.31, bz);
       b.castShadow = true;
       this.scene.add(b);
     }
@@ -1784,8 +1819,8 @@ export class Factory3D {
     const beltSpeed = 1.4 * (snap.direction < 0 ? -1.6 : snap.direction === 0 ? 0 : 1);
     for (const ing of this.conveyorIngots) {
       ing.position.z += dt * beltSpeed;
-      if (ing.position.z > 4.9) ing.position.z -= 9.0;
-      if (ing.position.z < -4.1) ing.position.z += 9.0;
+      if (ing.position.z > 6.8) ing.position.z -= 11.4;
+      if (ing.position.z < -4.6) ing.position.z += 11.4;
     }
 
     if (snap.hintTarget && !snap.rescued) {
@@ -1834,18 +1869,30 @@ export class Factory3D {
       this.dustPoints.rotation.y += dt * 0.02 * (snap.direction < 0 ? -1 : 1);
     }
 
-    const targetX = snap.rescued ? 8.2 : snap.x * 0.44;
-    const targetZ = snap.rescued ? -3.8 : snap.z * 0.28;
-    const desiredTarget = new T.Vector3(targetX, 0.7, targetZ);
-    const introEase = this.intro * this.intro;
-    const desiredPos = snap.rescued
-      ? new T.Vector3(8.2, 7.6, 5.8)
-      : new T.Vector3(
-          targetX * 0.92 - introEase * 3.5,
-          16.4 + introEase * 4.5,
-          22.8 + targetZ * 0.45 + introEase * 4.0,
-        );
-    const lerp = Math.min(1, dt * 4.2);
+    // Dynamic game camera: Follow (low 3/4 action) / Shoulder (hero close) / Blueprint (wide overview)
+    const lookX = snap.walking ? Math.sin(snap.yaw) * 1.9 : 0;
+    const lookZ = snap.walking ? Math.cos(snap.yaw) * 1.1 : 0;
+    let desiredTarget: T.Vector3;
+    let desiredPos: T.Vector3;
+    if (snap.rescued) {
+      desiredTarget = new T.Vector3(SPOTS.worker.x - 2.6, 1.2, SPOTS.worker.z + 0.6);
+      desiredPos = new T.Vector3(SPOTS.worker.x - 2.2, 6.4, SPOTS.worker.z + 9.2);
+    } else if (this.camMode === "shoulder") {
+      desiredTarget = new T.Vector3(snap.x + lookX, snap.y + 1.45, snap.z - 1.4 + lookZ);
+      desiredPos = new T.Vector3(snap.x + lookX * 0.35, snap.y + 4.0, snap.z + 7.2);
+    } else if (this.camMode === "blueprint") {
+      desiredTarget = new T.Vector3(0, 0.7, 0);
+      desiredPos = new T.Vector3(0, 22.0, 29.0);
+    } else {
+      const introEase = this.intro * this.intro;
+      desiredTarget = new T.Vector3(snap.x * 0.85 + lookX, snap.y + 1.35, snap.z * 0.65 - 0.8);
+      desiredPos = new T.Vector3(
+        snap.x * 0.85 + lookX * 0.5 - introEase * 4.0,
+        snap.y + 6.8 + introEase * 6.0,
+        snap.z * 0.72 + 11.8 + introEase * 8.0,
+      );
+    }
+    const lerp = Math.min(1, dt * (this.camMode === "shoulder" ? 6.0 : 4.2));
     this.camPos.lerp(desiredPos, lerp);
     this.camTarget.lerp(desiredTarget, lerp);
 
@@ -1901,8 +1948,8 @@ export function drawFactoryMinimap(
   line(
     [
       [SPOTS.valveA.x, SPOTS.valveA.z],
-      [-9.8, 7.1],
-      [6.2, 7.1],
+      [-11.8, 9.2],
+      [8.6, 9.2],
       [SPOTS.press.x, SPOTS.press.z],
       [SPOTS.press2.x, SPOTS.press.z],
     ],
@@ -1911,8 +1958,8 @@ export function drawFactoryMinimap(
   line(
     [
       [SPOTS.plateB.x, SPOTS.plateB.z],
-      [3.1, 5.8],
-      [3.1, -2.0],
+      [4.2, 7.6],
+      [4.2, -2.6],
       [SPOTS.door.x, SPOTS.door.z],
     ],
     snap.plateActive ? "#1ca885" : "#c78b18",
@@ -1920,8 +1967,8 @@ export function drawFactoryMinimap(
   line(
     [
       [SPOTS.breaker.x, SPOTS.breaker.z],
-      [-9.4, -7.6],
-      [6.2, -7.6],
+      [-12.6, -9.8],
+      [8.6, -9.8],
       [SPOTS.gateSwitch.x, SPOTS.gateSwitch.z],
     ],
     snap.breakerOn ? "#e09c14" : bright ? "#8b98a3" : "#445059",
@@ -1929,7 +1976,7 @@ export function drawFactoryMinimap(
 
   // Conveyor belt
   ctx.fillStyle = bright ? "#909ea8" : "#2f3840";
-  ctx.fillRect(mapX(-14.6), mapZ(-3.5), 7, mapZ(5.1) - mapZ(-3.5));
+  ctx.fillRect(mapX(-19.0), mapZ(-4.5), 7, mapZ(6.8) - mapZ(-4.5));
 
   // Overhead Mezzanine Catwalk + Ladders
   ctx.fillStyle = bright ? "rgba(70,92,108,0.22)" : "rgba(180,210,226,0.16)";

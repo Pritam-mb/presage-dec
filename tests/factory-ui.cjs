@@ -20,61 +20,46 @@ const assert = require("node:assert/strict");
     await page.locator("#factory-start").click();
     await page.waitForSelector('[data-rig="factory3d"]');
 
-    // Let intro camera sweep finish and courier GLB load
-    await page.waitForTimeout(2600);
-    await page.screenshot({
-      path: path.join(os.tmpdir(), "deck04-overview.png"),
-      animations: "allow",
-    });
-
-    // Walk east & south toward Valve A while recording an Echo
-    await page.keyboard.press("r");
-    await page.keyboard.down("s");
+    // Dismiss intro card and roam east across the big factory in default FOLLOW camera!
     await page.waitForTimeout(700);
-    await page.keyboard.up("s");
+    await page.locator("#factory-begin").click();
+    await page.waitForTimeout(800);
     await page.keyboard.down("d");
-    await page.waitForTimeout(550);
+    await page.waitForTimeout(1600);
     await page.keyboard.up("d");
-    await page.waitForTimeout(300);
-    await page.screenshot({
-      path: path.join(os.tmpdir(), "deck04-recording.png"),
-      animations: "allow",
-    });
-
-    // Commit Echo and walk toward the Boiler / Plate B
-    await page.keyboard.press("r");
-    await page.waitForTimeout(500);
-    await page.keyboard.down("d");
-    await page.waitForTimeout(1100);
-    await page.keyboard.up("d");
-    await page.keyboard.down("s");
-    await page.waitForTimeout(450);
-    await page.keyboard.up("s");
     await page.waitForTimeout(400);
     await page.screenshot({
-      path: path.join(os.tmpdir(), "deck04-echo.png"),
+      path: path.join(os.tmpdir(), "deck04-follow.png"),
       animations: "allow",
     });
 
-    // Expand minimap in dark mode
-    await page.keyboard.press("m");
-    await page.waitForTimeout(300);
+    // Switch to close HERO SHOULDER camera (V)!
+    await page.keyboard.press("v");
+    await page.waitForTimeout(1000);
     await page.screenshot({
-      path: path.join(os.tmpdir(), "deck04-map.png"),
+      path: path.join(os.tmpdir(), "deck04-shoulder.png"),
       animations: "allow",
     });
 
-    // Switch to Bright Daylight mode via T shortcut!
-    await page.keyboard.press("m");
+    // Switch to wide BLUEPRINT OVERVIEW camera (V) + toggle Map!
+    await page.keyboard.press("v");
+    await page.waitForTimeout(1000);
+    await page.screenshot({
+      path: path.join(os.tmpdir(), "deck04-blueprint.png"),
+      animations: "allow",
+    });
+
+    // Back to Follow camera in Night Shift dark mode!
+    await page.keyboard.press("v");
     await page.keyboard.press("t");
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(850);
     await page.screenshot({
-      path: path.join(os.tmpdir(), "deck04-bright.png"),
+      path: path.join(os.tmpdir(), "deck04-follow-night.png"),
       animations: "allow",
     });
 
     assert.deepEqual(errors, []);
-    console.log("PASS: Deck 04 expanded 3D factory floor (dark + bright modes), moved in 3D, recorded Echo, expanded map, zero errors");
+    console.log("PASS: Deck 04 roaming 40x24m factory (Follow, Shoulder, Blueprint, Night Shift), zero errors");
   } finally {
     await browser.close();
   }

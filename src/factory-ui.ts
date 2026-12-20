@@ -1,5 +1,10 @@
 import { FactorySim, LOOP_SECONDS } from "./factory-sim.ts";
-import { Factory3D, drawFactoryMinimap, type FactoryTheme } from "./factory3d.ts";
+import {
+  Factory3D,
+  drawFactoryMinimap,
+  type FactoryCamMode,
+  type FactoryTheme,
+} from "./factory3d.ts";
 import type { Phase } from "./signal.ts";
 import type { Sound } from "./audio.ts";
 
@@ -13,28 +18,70 @@ export function installFactoryFloor(
   let sim = new FactorySim();
   let view: Factory3D | undefined;
   let active = false;
-  let bigMap = false;
-  let theme: FactoryTheme = "dark";
+  let showIntro = true;
+  let showMap = false;
+  let showHelp = false;
+  let theme: FactoryTheme = "bright"; // Cream paper & ink is the default brand look!
+  let camMode: FactoryCamMode = "follow";
+  const camModes: FactoryCamMode[] = ["follow", "shoulder", "blueprint"];
+  let prevZone = "";
   let lastMusicDir = 0;
   let prevHint = "";
-  let prevStepsKey = "";
   const keys = new Set<string>();
   let holdRewindBtn = false;
 
   const root = $("factory-room");
   const stage = $("factory-stage");
   const minimap = $("factory-map") as HTMLCanvasElement;
+  const mapWrap = $("factory-map-wrap");
+  const helpBox = $("factory-help");
+  const introEl = $("factory-intro");
   const ribbon = $("factory-ribbon") as HTMLCanvasElement;
 
   function applyTheme(next: FactoryTheme) {
     theme = next;
     root.classList.toggle("bright", theme === "bright");
     view?.setTheme(theme);
-    $("factory-theme").textContent = theme === "bright" ? "☾ Dark" : "☀ Bright";
+    $("factory-theme").textContent = theme === "bright" ? "Night shift" : "Paper";
+  }
+
+  function dismissIntro() {
+    if (!showIntro) return;
+    showIntro = false;
+    introEl.hidden = true;
+    audio.unlock();
+    audio.play("courier");
+  }
+
+  function cycleCam() {
+    const idx = (camModes.indexOf(camMode) + 1) % camModes.length;
+    camMode = camModes[idx];
+    view?.setCameraMode(camMode);
+    $("factory-cam-btn").textContent =
+      "Cam · " + camMode[0].toUpperCase() + camMode.slice(1);
+    audio.play("click");
+  }
+
+  function toggleMap() {
+    showMap = !showMap;
+    mapWrap.hidden = !showMap;
+    $("factory-map-btn").setAttribute("aria-pressed", String(showMap));
+  }
+
+  function toggleHelp() {
+    showHelp = !showHelp;
+    helpBox.hidden = !showHelp;
+    $("factory-help-btn").setAttribute("aria-pressed", String(showHelp));
   }
 
   function open() {
     active = true;
+    showIntro = true;
+    showMap = false;
+    showHelp = false;
+    introEl.hidden = false;
+    mapWrap.hidden = true;
+    helpBox.hidden = true;
     sim.fullReset();
     keys.clear();
     holdRewindBtn = false;
@@ -51,8 +98,10 @@ export function installFactoryFloor(
       }
     }
     applyTheme(theme);
+    view.setCameraMode(camMode);
+    $("factory-cam-btn").textContent =
+      "Cam · " + camMode[0].toUpperCase() + camMode.slice(1);
     audio.unlock();
-    audio.play("courier");
   }
 
   function close() {
@@ -70,27 +119,34 @@ export function installFactoryFloor(
   }
 
   $("factory-start").onclick = open;
+  $("factory-begin").onclick = dismissIntro;
   $("factory-exit").onclick = close;
+  $("factory-cam-btn").onclick = cycleCam;
+  $("factory-map-btn").onclick = toggleMap;
+  minimap.onclick = toggleMap;
+  $("factory-help-btn").onclick = toggleHelp;
   $("factory-camera").onclick = () => {
     keys.clear();
+    dismissIntro();
     camera();
   };
-  $("factory-stop").onclick = () => {
-    stop();
-  };
+  $("factory-stop").onclick = () => stop();
   $("factory-reset").onclick = () => {
+    dismissIntro();
     sim.fullReset();
     audio.play("reset");
   };
   $("factory-theme").onclick = () => {
-    applyTheme(theme === "dark" ? "bright" : "dark");
+    applyTheme(theme === "bright" ? "dark" : "bright");
     audio.play("click");
   };
   $("factory-echo").onclick = () => {
+    dismissIntro();
     const started = sim.toggleRecording();
     audio.play(started ? "arm" : "rewind");
   };
   $("factory-use").onclick = () => {
+    dismissIntro();
     if (sim.interact()) audio.play("latch");
   };
   $("factory-clear-echo").onclick = () => {
@@ -104,6 +160,7 @@ export function installFactoryFloor(
 
   const rewindBtn = $("factory-rewind");
   rewindBtn.onpointerdown = () => {
+    dismissIntro();
     holdRewindBtn = true;
     audio.play("rewind");
   };
@@ -111,15 +168,17 @@ export function installFactoryFloor(
     holdRewindBtn = false;
   });
 
-  minimap.onclick = () => {
-    bigMap = !bigMap;
-    minimap.classList.toggle("big", bigMap);
-  };
-
   window.addEventListener("keydown", (e) => {
     if (!active) return;
     if (document.querySelector("dialog[open]")) return;
     const k = e.key.toLowerCase();
+    if (showIntro && !["escape"].includes(k)) {
+      dismissIntro();
+      if ([" ", "enter"].includes(k)) {
+        e.preventDefault();
+        return;
+      }
+    }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
       e.preventDefault();
     }
@@ -134,19 +193,22 @@ export function installFactoryFloor(
       sim.fullReset();
       audio.play("reset");
     } else if (k === "t") {
-      applyTheme(theme === "dark" ? "bright" : "dark");
+      applyTheme(theme === "bright" ? "dark" : "bright");
       audio.play("click");
+    } else if (k === "v") {
+      cycleCam();
     } else if (k === "m" || k === "tab") {
       e.preventDefault();
-      bigMap = !bigMap;
-      minimap.classList.toggle("big", bigMap);
+      toggleMap();
+    } else if (k === "?") {
+      toggleHelp();
     } else if (k === "escape") {
-      close();
+      if (showHelp) toggleHelp();
+      else if (showMap) toggleMap();
+      else close();
     }
   });
-  window.addEventListener("keyup", (e) => {
-    keys.delete(e.key.toLowerCase());
-  });
+  window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener("blur", () => {
     keys.clear();
     holdRewindBtn = false;
@@ -162,10 +224,11 @@ export function installFactoryFloor(
   ) {
     const g = ribbon.getContext("2d");
     if (!g) return;
+    const ink = theme === "bright" ? "#1d2022" : "#dce6ea";
     const w = ribbon.width,
       h = ribbon.height;
     g.clearRect(0, 0, w, h);
-    g.strokeStyle = "rgba(255,255,255,0.2)";
+    g.strokeStyle = theme === "bright" ? "#1d202226" : "#ffffff26";
     g.lineWidth = 1;
     g.beginPath();
     g.moveTo(0, h / 2);
@@ -173,46 +236,41 @@ export function installFactoryFloor(
     g.stroke();
 
     if (live && !ready) {
-      g.strokeStyle = "#8a9194";
-      g.setLineDash([4, 4]);
+      g.strokeStyle = "#888f92";
+      g.setLineDash([3, 3]);
       g.beginPath();
-      g.moveTo(4, h / 2);
-      g.lineTo(w - 4, h / 2);
+      g.moveTo(2, h / 2);
+      g.lineTo(w - 2, h / 2);
       g.stroke();
       g.setLineDash([]);
       return;
     }
     if (live && points && points.length > 1) {
-      const slice = points.slice(-48);
+      const slice = points.slice(-44);
       const ys = slice.map((p) => p.y);
       const min = Math.min(...ys),
         max = Math.max(...ys);
       const span = Math.max(max - min, (threshold || 0.01) * 4, 0.001);
       g.strokeStyle =
-        phase === "inhale"
-          ? "#45ebff"
-          : phase === "exhale"
-            ? "#ffca6e"
-            : "#9bb3ba";
-      g.lineWidth = 2;
+        phase === "inhale" ? "#16a8c4" : phase === "exhale" ? "#c24c2f" : ink;
+      g.lineWidth = 1.6;
       g.beginPath();
       slice.forEach((p, idx) => {
-        const x = (idx / Math.max(1, slice.length - 1)) * (w - 6) + 3;
-        const y = h - 4 - ((p.y - min) / span) * (h - 8);
+        const x = (idx / Math.max(1, slice.length - 1)) * (w - 4) + 2;
+        const y = h - 3 - ((p.y - min) / span) * (h - 6);
         if (idx === 0) g.moveTo(x, y);
         else g.lineTo(x, y);
       });
       g.stroke();
       return;
     }
-    g.strokeStyle = dir < 0 ? "#45ebff" : dir > 0 ? "#ffca6e" : "#889ca3";
-    g.lineWidth = 2;
+    g.strokeStyle = dir < 0 ? "#16a8c4" : dir > 0 ? ink : "#8a9194";
+    g.lineWidth = 1.4;
     g.beginPath();
-    for (let x = 3; x < w - 3; x += 3) {
+    for (let x = 2; x < w - 2; x += 2) {
       const y =
-        h / 2 +
-        Math.sin(x * 0.16 - sim.time * 4.5 * (dir || 0)) * (dir ? 6 : 1.5);
-      if (x === 3) g.moveTo(x, y);
+        h / 2 + Math.sin(x * 0.17 - sim.time * 4.2 * (dir || 0)) * (dir ? 4.5 : 1);
+      if (x === 2) g.moveTo(x, y);
       else g.lineTo(x, y);
     }
     g.stroke();
@@ -228,7 +286,7 @@ export function installFactoryFloor(
     threshold?: number,
   ) {
     if (!active) return;
-    const blocked = !!document.querySelector("dialog[open]");
+    const blocked = showIntro || !!document.querySelector("dialog[open]");
     const inputX = blocked
       ? 0
       : Number(keys.has("d") || keys.has("arrowright")) -
@@ -253,10 +311,9 @@ export function installFactoryFloor(
 
     sim.step(dtMs / 1000, inputX, inputZ, timeDir);
 
-    // Sound effects from simulation events
     for (const ev of sim.events) {
-      if (ev === "impact") audio.play("impact");
-      else if (ev === "crushed" || ev === "explode") audio.play("impact");
+      if (ev === "impact" || ev === "crushed" || ev === "explode")
+        audio.play("impact");
       else if (ev === "breaker" || ev === "valve" || ev === "plate")
         audio.play("latch");
       else if (ev === "doorOpen") audio.play("bridge");
@@ -264,7 +321,8 @@ export function installFactoryFloor(
       else if (ev === "foot") audio.play("foot");
     }
 
-    const musicDir = sim.rescued || sim.crushed || sim.exploded ? 0 : timeDir;
+    const musicDir =
+      showIntro || sim.rescued || sim.crushed || sim.exploded ? 0 : timeDir;
     if (musicDir !== lastMusicDir) {
       audio.hallMusic(musicDir);
       lastMusicDir = musicDir;
@@ -272,64 +330,69 @@ export function installFactoryFloor(
 
     const snap = sim.snapshot();
     view?.render(snap, dtMs, motion);
-    drawFactoryMinimap(minimap, snap, theme);
+    if (showMap) drawFactoryMinimap(minimap, snap, theme);
     drawRibbon(live, ready, phase, snap.direction, signalPoints, threshold);
 
-    // HUD updates
     const rem = Math.max(0, LOOP_SECONDS - snap.time);
     const timerEl = $("factory-timer");
     timerEl.textContent = rem.toFixed(1) + " s";
-    timerEl.classList.toggle("danger", rem < 6 || snap.exploded);
-    $("factory-mode").textContent = live
-      ? ready
-        ? phase === "inhale"
-          ? "BREATH · REWINDING"
-          : phase === "exhale"
-            ? "BREATH · ADVANCING"
-            : "BREATH · HOLD"
-        : "CAM ON · SIGNAL LOST"
-      : snap.recording
-        ? "● RECORDING ECHO"
+    timerEl.classList.toggle("danger", rem < 7 || snap.exploded);
+
+    $("factory-status-line").textContent = snap.recording
+      ? `● REC  ${snap.time.toFixed(1)} s`
+      : live
+        ? !ready
+          ? "CAMERA ON  ·  HOLD STEADY"
+          : phase === "inhale"
+            ? "BREATH  ·  REWINDING"
+            : phase === "exhale"
+              ? "BREATH  ·  ADVANCING"
+              : "BREATH  ·  HOLD"
         : snap.direction < 0
-          ? "◀ REWINDING"
-          : "DECK 04 · 3D FOUNDRY";
+          ? "◀  REWINDING"
+          : "KEYBOARD  ·  CAMERA OFF";
+
+    if (snap.zone !== prevZone) {
+      prevZone = snap.zone;
+      $("factory-mode").innerHTML = `PLATE 04 &nbsp; / &nbsp; ${snap.zone}`;
+    }
     if (snap.hint !== prevHint) {
       prevHint = snap.hint;
       $("factory-hint").textContent = snap.hint;
     }
-    const stepsKey = snap.steps.map((s) => (s.done ? "1" : "0") + s.label).join("|");
-    if (stepsKey !== prevStepsKey) {
-      prevStepsKey = stepsKey;
-      $("factory-steps").innerHTML = snap.steps
-        .map(
-          (s) =>
-            `<li class="${s.done ? "done" : s.bonus ? "bonus" : ""}">${s.done ? "✓" : s.bonus ? "★" : "○"} ${s.label}</li>`,
-        )
-        .join("");
-    }
+
     const promptEl = $("factory-prompt");
-    if (snap.nearPrompt) {
+    const useBtn = $("factory-use");
+    if (snap.nearPrompt && !showIntro) {
       promptEl.hidden = false;
       promptEl.textContent = snap.nearPrompt;
+      useBtn.hidden = false;
     } else {
       promptEl.hidden = true;
+      useBtn.hidden = true;
     }
 
-    $("factory-echo").textContent = snap.recording
-      ? "Commit Echo & Rewind (R)"
+    const echoBtn = $("factory-echo");
+    echoBtn.innerHTML = snap.recording
+      ? `Commit Echo <kbd>R</kbd>`
       : snap.echoes.length
-        ? `Record Echo ${snap.echoes.length}/2 (R)`
-        : "Record Echo (R)";
-    $("factory-echo").classList.toggle("rec", snap.recording);
+        ? `Echo ${snap.echoes.length}/2 <kbd>R</kbd>`
+        : `Record Echo <kbd>R</kbd>`;
+    echoBtn.classList.toggle("rec", snap.recording);
     $("factory-clear-echo").hidden = snap.echoes.length === 0;
     $("factory-stop").hidden = !live;
     $("factory-camera").hidden = live;
 
-    // Loop progress bar + Echo timeline bars
-    $("factory-rail-fill").style.width = `${(snap.time / LOOP_SECONDS) * 100}%`;
-    const e0 = $("factory-echo-0");
-    const e1 = $("factory-echo-1");
-    [e0, e1].forEach((bar, i) => {
+    // Event tick status highlights on thin editorial rail
+    $("tick-breaker").classList.toggle("on", snap.breakerOn);
+    $("tick-door").classList.toggle("on", snap.plateActive);
+    $("tick-valve").classList.toggle("on", snap.valveOpen);
+
+    const pct = `${(snap.time / LOOP_SECONDS) * 100}%`;
+    $("factory-rail-fill").style.width = pct;
+    $("factory-rail-needle").style.left = pct;
+
+    [$("factory-echo-0"), $("factory-echo-1")].forEach((bar, i) => {
       const tr = snap.echoes[i];
       if (!tr || !tr.frames.length) {
         bar.hidden = true;
@@ -348,18 +411,24 @@ export function installFactoryFloor(
     $("factory-signal-lost").hidden = !signalLost;
 
     const endBanner = $("factory-banner");
+    const stamp = $("factory-stamp");
     if (snap.rescued) {
       endBanner.hidden = false;
-      $("factory-banner-title").textContent = "Worker Rescued!";
+      stamp.hidden = true;
+      $("factory-banner-kicker").textContent = "SHIFT COMPLETE · RESCUE RECORD";
+      $("factory-banner-title").textContent = "Worker released.";
       $("factory-banner-sub").textContent =
-        `Completed in ${snap.time.toFixed(1)} s with ${snap.echoes.length} Echo${snap.echoes.length === 1 ? "" : "es"}.`;
+        `${snap.time.toFixed(1)} s elapsed  ·  ${snap.echoes.length} Echo${snap.echoes.length === 1 ? "" : "es"}  ·  ${snap.cooled ? "Boiler cooled" : "Standard pressure"}`;
     } else if (snap.crushed || snap.exploded) {
       endBanner.hidden = false;
+      stamp.hidden = false;
+      stamp.textContent = snap.crushed ? "PRESSED" : "OVERLOAD";
+      $("factory-banner-kicker").textContent = "TIMELINE INTERRUPTED";
       $("factory-banner-title").textContent = snap.crushed
-        ? "Caught by the Press"
-        : "Reactor Overloaded";
+        ? "Caught beneath the ram."
+        : "The boiler gave way.";
       $("factory-banner-sub").textContent =
-        "Hold Q (or Inhale in breath mode) to rewind the loop!";
+        "Hold Q — or inhale in breath mode — to rewind the shift.";
     } else {
       endBanner.hidden = true;
     }

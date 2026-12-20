@@ -1,4 +1,4 @@
-@font-face {
+﻿@font-face {
   font-family: Plex;
   src: url(node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2);
 }
@@ -450,6 +450,7 @@ body.setup-open main {
 #courier,
 #pinHit {
   position: absolute;
+  z-index: 2;
   transform: translate(-50%, -50%);
   padding: 0;
   border: 0;
@@ -903,7 +904,7 @@ button:active {
   background: #99ebee;
 }
 #expedition [data-station]:before {
-  content: "◇ ";
+  content: "â—‡ ";
   color: #64ecf6;
 }
 #expedition [data-station].near,
@@ -916,7 +917,7 @@ button:active {
   color: #181818;
 }
 #expedition [data-station].done:before {
-  content: "✓ ";
+  content: "âœ“ ";
 }
 .ad-overlay-title {
   top: 10%;
@@ -1094,9 +1095,7 @@ button:active {
   display: block;
 }
 
-/* The Foundry illustration is the rescue title screen. */
-#landing footer, #landing #help, #landing #reset, #landing #courier,
-#landing #pinHit, #landing #stamp, #landing #clock { display: none; }
+/* The paper Foundry gameplay is the default screen. */
 #rooms-start { background: #233f39; color: white; }
 #hall-platform{position:absolute;left:86%;right:0;height:5px;background:#467d70}
 #hall-echo{position:absolute;bottom:0;width:5%;height:18%;opacity:.45}
@@ -1109,12 +1108,11 @@ button:active {
 /* The entrance uses the illustrated Foundry plate and its original paper action bar. */
 #landing section {max-width:min(49ch,88vw)}
 #landing #story {max-width:43ch}
-.foundry-launch {background:#fafaf8;padding:18px 4vw 24px;flex:none}
-.launch-rail {height:2px;background:linear-gradient(to right,#242625 0 1%,#d5d6d2 1% 100%);margin-bottom:14px}
-.launch-row {display:flex;align-items:center;justify-content:space-between;gap:16px}
-.launch-row h2 {font-size:clamp(25px,3vw,42px);margin:3px 0 0}
 #rooms-start {background:#171918;color:#fff}
 #proof-start {background:#fff;color:#202322}
+/* Compact mode links in the header; the paper rescue stays in view. */
+.header-divider {width:1px;height:18px;background:#0003;margin:0 3px}
+.mode-link {background:transparent;border-color:#0003}
 .hall-skyline {position:absolute;inset:0;height:100%;width:100%;pointer-events:none}
 #crusher-room {background:#fafaf8}
 #crusher-track {margin:0 4vw 2vh;border-bottom-color:#262828}
@@ -1151,9 +1149,6 @@ button:active {
 #setup {max-height:88vh;overflow:auto;border-radius:18px;background:#fafaf8;color:#171b1a}
 #setup h2 {font-family:Ink,serif}
 @media(max-width:760px){.launch-row,.launch-row .tools,#proof-instruments{flex-wrap:wrap}.foundry-launch{padding-block:10px}.hall-caption{top:16%;width:74vw}.proof-timing{grid-template-columns:80px 100px 80px}.proof-options{margin-left:0}#proof-room footer{padding-top:20px}}
-.mission-extras{position:relative}
-.mission-extras summary{cursor:pointer;padding:10px 14px}
-.mission-extras>div{position:absolute;bottom:100%;right:0;z-index:3;padding:8px;display:grid;gap:6px;min-width:190px;background:#fafaf8;border:1px solid #ccc;border-radius:14px}
 /* Live 3D Adventure UX enhancements: clear quest steps, breath ribbon, signal-lost freeze. */
 #ad-steps {
   list-style: none;
@@ -1265,15 +1260,31 @@ button:active {
   border-color: #5ee7d266;
 }
 
-/* === DECK 04: FULL 3D ISOMETRIC FACTORY FLOOR === */
+/* === DECK 04: PAPER & INK EDITORIAL 3D FOUNDRY === */
 #factory-room {
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: #11181e;
-  color: #edf4f6;
+  --paper: #14191e;
+  --paper-ui: #14191ee6;
+  --ink: #eef2f4;
+  --ink-soft: #b6c2c8;
+  --rule: #eef2f426;
+  --heat: #d45b3e;
+  --echo: #2ab7d4;
+  background: var(--paper);
+  color: var(--ink);
   overflow: hidden;
   font-family: Plex, monospace;
+}
+#factory-room.bright {
+  --paper: #f2f1eb;
+  --paper-ui: #fafaf8eb;
+  --ink: #1b1d1e;
+  --ink-soft: #525658;
+  --rule: #1b1d1e26;
+  --heat: #b84226;
+  --echo: #128ca6;
 }
 #factory-stage {
   position: absolute;
@@ -1286,243 +1297,351 @@ button:active {
   transition: filter 0.35s ease;
 }
 #factory-room.signal-lost .factory-canvas {
-  filter: grayscale(1) contrast(0.92) brightness(0.78);
+  filter: grayscale(1) contrast(0.92) brightness(0.84);
+}
+/* Blueprint corner registration ticks */
+.plate-ticks {
+  position: absolute;
+  inset: 14px;
+  pointer-events: none;
+  z-index: 5;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 16px 1px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 1px 16px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 100% 0 / 16px 1px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 100% 0 / 1px 16px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 100% / 16px 1px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 100% / 1px 16px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 100% 100% / 16px 1px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 100% 100% / 1px 16px no-repeat;
+  opacity: 0.32;
 }
 #factory-signal-lost {
   position: absolute;
   left: 50%;
-  top: 44%;
+  top: 45%;
   transform: translate(-50%, -50%);
   z-index: 12;
-  padding: 12px 22px;
-  border-radius: 999px;
-  background: #14191de8;
-  border: 1px solid #ffffff66;
-  font: 600 12px/1 Plex, monospace;
+  padding: 10px 20px;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper-ui);
+  color: var(--ink);
+  font: 500 11px/1 Plex, monospace;
   letter-spacing: 0.16em;
-  color: #f4f6f7;
   pointer-events: none;
-  box-shadow: 0 10px 30px #00000090;
 }
+
+/* Quiet editorial top header */
 .factory-hud-top {
   position: absolute;
   inset: 0 0 auto;
-  z-index: 6;
+  z-index: 7;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  padding: 16px 20px;
+  padding: 20px 32px 26px;
+  background: linear-gradient(var(--paper) 0%, var(--paper-ui) 62%, transparent 100%);
   pointer-events: none;
 }
-.factory-hud-top button,
-.factory-hud-top canvas {
+.factory-hud-top button {
   pointer-events: auto;
 }
-.factory-status-card {
-  max-width: 390px;
-  background: linear-gradient(135deg, #0d161de0, #0b1218b8);
-  border: 1px solid #8ae4f238;
-  border-radius: 14px;
-  padding: 12px 16px;
-  box-shadow: 0 10px 26px #00000055;
-  backdrop-filter: blur(8px);
-}
-.factory-meta {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 18px;
+.factory-heading {
+  display: grid;
+  gap: 2px;
 }
 #factory-mode {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: #7ee3f0;
+  font: 500 10px/1 Plex, monospace;
+  letter-spacing: 0.18em;
+  color: var(--ink-soft);
+}
+.factory-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
 }
 #factory-timer {
-  font: 700 22px/1 Plex, monospace;
-  color: #ffcf6d;
+  font: normal 34px/1 Ink, serif;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 #factory-timer.danger {
-  color: #ff5b47;
-  animation: timer-blink 0.7s ease-in-out infinite;
-}
-@keyframes timer-blink {
-  50% {
-    opacity: 0.6;
-  }
+  color: var(--heat);
 }
 #factory-hint {
-  margin: 6px 0 0;
-  font-size: 12px;
-  line-height: 1.4;
-  color: #e6eff2;
-}
-#factory-steps {
-  list-style: none;
-  margin: 9px 0 0;
-  padding: 8px 0 0;
-  border-top: 1px solid #8ae4f224;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-#factory-steps li {
-  font: 10px/1.2 Plex, monospace;
-  padding: 3px 8px;
-  border-radius: 999px;
-  color: #b7cad2;
-  background: #ffffff10;
-  border: 1px solid #9de7f228;
-}
-#factory-steps li.bonus {
-  color: #9be8ff;
-  border-color: #4cc8f044;
-}
-#factory-steps li.done {
-  color: #82f5d6;
-  background: #0d332a;
-  border-color: #45f2c866;
-}
-#factory-room.bright #factory-steps {
-  border-top-color: #203c4d24;
-}
-#factory-room.bright #factory-steps li {
-  color: #364b59;
-  background: #1a35470d;
-  border-color: #1a354728;
-}
-#factory-room.bright #factory-steps li.bonus {
-  color: #0e6f8c;
-  border-color: #0e7fa344;
-}
-#factory-room.bright #factory-steps li.done {
-  color: #0c6950;
-  background: #d7f5ec;
-  border-color: #1ca88566;
-}
-.factory-right {
-  display: grid;
-  justify-items: end;
-  gap: 8px;
-}
-#factory-map {
-  width: 176px;
-  height: 112px;
-  border-radius: 10px;
-  cursor: pointer;
-  box-shadow: 0 8px 24px #00000066;
-  transition: transform 0.2s ease, width 0.2s ease, height 0.2s ease;
-}
-#factory-map.big {
-  width: 320px;
-  height: 204px;
+  font: italic 22px/1.1 Ink, serif;
+  color: var(--ink);
+  opacity: 0.88;
 }
 .factory-top-btns {
   display: flex;
   gap: 6px;
+  flex-wrap: wrap;
 }
 #factory-room button {
   font: 11px/1 Plex, monospace;
-  color: #eef6f8;
-  background: #101b23d9;
-  border: 1px solid #9de7f240;
-  border-radius: 999px;
-  padding: 8px 13px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  background: var(--paper-ui);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 8px 12px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 #factory-room button:hover,
-#factory-room button:focus-visible {
-  background: #5ce7f0;
-  color: #0e1920;
-  border-color: #9df4fa;
+#factory-room button:focus-visible,
+#factory-room button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+#factory-room button.primary {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+  padding: 10px 18px;
+}
+#factory-room button.primary:hover {
+  opacity: 0.86;
+}
+#factory-room button.primary kbd {
+  font: 600 9px/1 Plex, monospace;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 2px 4px;
+  margin-left: 6px;
+  opacity: 0.72;
 }
 #factory-room #factory-echo.rec {
-  background: #d9382e;
-  border-color: #ff8e85;
+  background: var(--heat);
+  border-color: var(--heat);
   color: #fff;
-  animation: rec-pulse 1s ease-in-out infinite;
 }
-@keyframes rec-pulse {
-  50% {
-    box-shadow: 0 0 0 5px #ff4b3d44;
-  }
+
+/* Optional Blueprint Map popover (hidden by default via M / Map) */
+#factory-map-wrap {
+  position: absolute;
+  top: 72px;
+  right: 32px;
+  z-index: 8;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper-ui);
+  padding: 6px;
 }
+#factory-map {
+  display: block;
+  width: 260px;
+  height: 164px;
+  cursor: pointer;
+}
+
+/* Optional Controls popover (hidden by default via ?) */
+#factory-help {
+  position: absolute;
+  top: 72px;
+  right: 32px;
+  z-index: 9;
+  width: 290px;
+  background: var(--paper-ui);
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  padding: 14px 16px;
+  color: var(--ink);
+}
+#factory-help small {
+  font: 500 10px/1 Plex, monospace;
+  letter-spacing: 0.16em;
+  color: var(--ink-soft);
+}
+#factory-help dl {
+  margin: 10px 0 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  font-size: 11px;
+}
+#factory-help dt {
+  font-weight: 600;
+}
+#factory-help dd {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+/* Contextual center-bottom interaction prompt */
 #factory-prompt {
   position: absolute;
   left: 50%;
-  bottom: 92px;
+  bottom: 102px;
   transform: translateX(-50%);
   z-index: 6;
-  background: #14222ce8;
-  border: 1px solid #ffc95f99;
-  color: #ffe8b0;
-  border-radius: 999px;
-  padding: 8px 18px;
-  font-size: 12px;
-  letter-spacing: 0.03em;
+  background: var(--paper-ui);
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 7px 14px;
+  font: 11px/1.2 Plex, monospace;
+  letter-spacing: 0.04em;
   pointer-events: none;
-  box-shadow: 0 8px 20px #00000066;
 }
+
+/* Editorial Intro Title Card (mirrors landing page foundry.jpg!) */
+#factory-room:has(#factory-intro:not([hidden])) .factory-hud-bottom,
+#factory-room:has(#factory-intro:not([hidden])) .factory-heading {
+  opacity: 0;
+  pointer-events: none;
+}
+#factory-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  padding: 0 8vw;
+  background: linear-gradient(90deg, var(--paper) 0%, var(--paper-ui) 44%, transparent 86%);
+}
+#factory-intro[hidden] {
+  display: none;
+}
+#factory-intro small {
+  font: 500 11px/1 Plex, monospace;
+  letter-spacing: 0.2em;
+  color: var(--ink-soft);
+}
+#factory-intro h2 {
+  font: normal clamp(48px, 7vw, 88px)/0.95 Ink, serif;
+  color: var(--ink);
+  letter-spacing: -0.025em;
+  margin: 12px 0 16px;
+}
+#factory-intro h2 em {
+  font-style: italic;
+}
+#factory-intro p {
+  font: 13px/1.65 Plex, monospace;
+  color: var(--ink-soft);
+  max-width: 46ch;
+  margin: 0 0 24px;
+}
+#factory-intro #factory-begin {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+  padding: 12px 24px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+/* Rescue Card / Ink Stamp Failure banner */
 #factory-banner {
   position: absolute;
   left: 50%;
   top: 44%;
   transform: translate(-50%, -50%);
   z-index: 10;
+  min-width: 320px;
   text-align: center;
-  background: #0d161ee8;
-  border: 1px solid #ffca6277;
-  border-radius: 18px;
-  padding: 22px 30px;
-  box-shadow: 0 18px 48px #00000099;
+  background: var(--paper-ui);
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+  padding: 28px 34px;
+}
+#factory-stamp {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 5px 14px;
+  border: 2px solid var(--heat);
+  color: var(--heat);
+  font: 700 14px/1 Plex, monospace;
+  letter-spacing: 0.24em;
+  transform: rotate(-7deg);
+}
+#factory-banner-kicker {
+  display: block;
+  font: 500 10px/1 Plex, monospace;
+  letter-spacing: 0.18em;
+  color: var(--ink-soft);
 }
 #factory-banner h2 {
-  font: normal 34px/1.05 Ink, serif;
-  color: #ffe7b0;
-  margin: 0 0 8px;
+  font: italic 38px/1.05 Ink, serif;
+  color: var(--ink);
+  margin: 8px 0;
 }
 #factory-banner p {
-  font-size: 12px;
-  color: #d6e4e8;
-  margin: 0 0 14px;
+  font: 11px/1.5 Plex, monospace;
+  color: var(--ink-soft);
+  margin: 0 0 18px;
 }
+
+/* Minimal editorial bottom timeline rail */
 .factory-hud-bottom {
   position: absolute;
   inset: auto 0 0;
-  z-index: 6;
-  padding: 10px 20px 14px;
-  background: linear-gradient(transparent, #091016d8 42%, #070d12f2);
+  z-index: 7;
+  padding: 18px 32px 20px;
+  background: linear-gradient(transparent, var(--paper-ui) 46%, var(--paper));
+  border-top: 1px solid var(--rule);
 }
 .factory-timeline {
   position: relative;
-  height: 6px;
-  border-radius: 999px;
-  background: #ffffff24;
-  overflow: hidden;
-  margin-bottom: 10px;
+  height: 2px;
+  background: var(--rule);
+  margin-bottom: 8px;
 }
 #factory-rail-fill {
   position: relative;
   z-index: 2;
   height: 100%;
   width: 0;
-  background: linear-gradient(90deg, #45ebff, #ffca62);
-  border-radius: 999px;
+  background: var(--ink);
+}
+#factory-rail-needle {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  z-index: 4;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  transform: translateX(-50%);
+}
+.factory-timeline .tick {
+  position: absolute;
+  top: -3px;
+  width: 1px;
+  height: 8px;
+  background: var(--ink);
+  opacity: 0.35;
 }
 .factory-echo-bar {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: -2px;
+  height: 6px;
   z-index: 1;
-  border-radius: 999px;
 }
 .factory-echo-bar.cyan {
-  background: #3ae7ffaa;
+  background: #16a8c4aa;
 }
 .factory-echo-bar.amber {
-  background: #ffc04daa;
+  background: #c98821aa;
+}
+.factory-rail-labels {
+  display: flex;
+  justify-content: space-between;
+  font: 500 9px/1 Plex, monospace;
+  letter-spacing: 0.14em;
+  color: var(--ink-soft);
+  margin-bottom: 12px;
+}
+.factory-rail-labels span.on {
+  color: var(--echo);
+  font-weight: 700;
 }
 .factory-controls {
   display: flex;
@@ -1531,95 +1650,18 @@ button:active {
   gap: 12px;
   flex-wrap: wrap;
 }
-.factory-keys {
+.factory-meta-left {
   display: flex;
+  align-items: center;
   gap: 12px;
-  font-size: 11px;
-  color: #bed0d6;
 }
-.factory-keys kbd {
-  font: 600 10px/1 Plex, monospace;
-  color: #f4fafc;
-  background: #1a2730;
-  border: 1px solid #72b6c244;
-  border-radius: 5px;
-  padding: 3px 6px;
-  margin-right: 4px;
+#factory-status-line {
+  font: 500 10px/1 Plex, monospace;
+  letter-spacing: 0.16em;
+  color: var(--ink-soft);
 }
 #factory-ribbon {
-  width: 110px;
-  height: 24px;
-  background: #0d161dcc;
-  border: 1px solid #9de7f238;
-  border-radius: 999px;
-  padding: 2px 5px;
-  box-sizing: border-box;
-}
-
-/* Bright Daylight Mode for Deck 04 */
-#factory-room.bright {
-  background: #d7e2e8;
-  color: #162129;
-}
-#factory-room.bright .factory-status-card {
-  background: linear-gradient(135deg, #fffffff0, #eef4f7dc);
-  border-color: #203c4d33;
-  box-shadow: 0 10px 26px #182c3824;
-}
-#factory-room.bright #factory-mode {
-  color: #0e7484;
-}
-#factory-room.bright #factory-timer {
-  color: #b86e00;
-}
-#factory-room.bright #factory-timer.danger {
-  color: #c92d20;
-}
-#factory-room.bright #factory-hint {
-  color: #1f2e38;
-}
-#factory-room.bright button {
-  color: #18252e;
-  background: #ffffffe8;
-  border-color: #1a354738;
-}
-#factory-room.bright button:hover,
-#factory-room.bright button:focus-visible {
-  background: #172733;
-  color: #fff;
-  border-color: #172733;
-}
-#factory-room.bright .factory-hud-bottom {
-  background: linear-gradient(transparent, #d7e2e8d4 45%, #edf3f6f2);
-}
-#factory-room.bright .factory-timeline {
-  background: #1b2f3c26;
-}
-#factory-room.bright .factory-keys {
-  color: #2a3c48;
-}
-#factory-room.bright .factory-keys kbd {
-  color: #18252e;
-  background: #fff;
-  border-color: #1a354733;
-}
-#factory-room.bright #factory-ribbon {
-  background: #ffffffde;
-  border-color: #1a354733;
-}
-#factory-room.bright #factory-prompt {
-  background: #ffffffee;
-  border-color: #c7850a99;
-  color: #5e3a00;
-}
-#factory-room.bright #factory-banner {
-  background: #fffffff2;
-  border-color: #c7850a66;
-  color: #18252e;
-}
-#factory-room.bright #factory-banner h2 {
-  color: #9e6000;
-}
-#factory-room.bright #factory-banner p {
-  color: #2a3c48;
+  width: 96px;
+  height: 20px;
+  border-bottom: 1px solid var(--rule);
 }

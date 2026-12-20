@@ -48,51 +48,51 @@ export type FactoryEvent =
   | "rewind"
   | "foot";
 
-export const FACTORY_BOUNDS = { x: 14.2, z: 8.1 };
-export const LOOP_SECONDS = 30;
+export const FACTORY_BOUNDS = { x: 18.8, z: 10.6 };
+export const LOOP_SECONDS = 45;
 export const PLAYER_RADIUS = 0.56;
 export const CRATE_HALF = 0.56;
 
 export const SPOTS = {
-  spawn: { x: -10.8, z: 1.0 },
-  valveA: { x: -9.8, z: 5.4, r: 1.45 },
-  plateB: { x: -1.8, z: 5.8, r: 1.3 },
-  breaker: { x: -9.4, z: -5.6, r: 1.5 },
-  press: { x: 6.2, z: 2.1, halfX: 1.55, halfZ: 1.0 },
-  press2: { x: 10.8, z: 2.1 },
-  door: { x: 6.2, z: -2.0, halfX: 1.75, halfZ: 0.35 },
-  gateSwitch: { x: 6.2, z: -5.4, r: 1.5 },
-  worker: { x: 11.4, z: -5.6 },
+  spawn: { x: -15.2, z: 3.4 },
+  valveA: { x: -11.8, z: 7.4, r: 1.55 },
+  plateB: { x: -2.0, z: 7.6, r: 1.35 },
+  breaker: { x: -12.6, z: -7.2, r: 1.55 },
+  press: { x: 8.6, z: 2.8, halfX: 1.6, halfZ: 1.05 },
+  press2: { x: 13.8, z: 2.8 },
+  door: { x: 8.6, z: -2.6, halfX: 1.85, halfZ: 0.38 },
+  gateSwitch: { x: 8.6, z: -7.0, r: 1.55 },
+  worker: { x: 14.8, z: -7.2 },
   boiler: { x: -0.2, z: -0.4 },
-  ladderW: { x: -5.0, z: -3.2, r: 1.25 },
-  ladderE: { x: 2.8, z: -3.2, r: 1.25 },
-  coolant: { x: -0.2, z: -4.2, r: 1.45 },
+  ladderW: { x: -5.8, z: -3.6, r: 1.3 },
+  ladderE: { x: 3.8, z: -3.6, r: 1.3 },
+  coolant: { x: -0.2, z: -4.8, r: 1.5 },
 };
 
 export const MEZZANINE = {
-  x0: -6.2,
-  x1: 4.0,
-  z0: -5.3,
-  z1: -3.0,
-  y: 2.55,
+  x0: -7.2,
+  x1: 5.2,
+  z0: -6.0,
+  z1: -3.4,
+  y: 2.65,
 };
 
 export const WALLS: Wall[] = [
   // Boiler core pedestal
-  { x0: -2.4, x1: 2.0, z0: -2.2, z1: 1.45, h: 3.1, label: "boiler" },
-  // Divider between Breaker Bay (NW) and Gantry Bay (NE) — glass window to see worker
+  { x0: -2.5, x1: 2.1, z0: -2.3, z1: 1.55, h: 3.2, label: "boiler" },
+  // Divider between Turbine Hall (NW) and Gantry Bay (NE) — glass observation window!
   {
-    x0: -2.1,
-    x1: -1.6,
-    z0: -8.9,
-    z1: -2.2,
-    h: 3.2,
+    x0: -2.3,
+    x1: -1.7,
+    z0: -11.2,
+    z1: -2.3,
+    h: 3.4,
     glass: true,
     label: "glass",
   },
-  // North partition flanking the Blast Door (doorway x: 4.4 .. 8.0)
-  { x0: 1.9, x1: 4.4, z0: -2.3, z1: -1.7, h: 3.2, label: "wall" },
-  { x0: 8.0, x1: 15.2, z0: -2.3, z1: -1.7, h: 3.2, label: "wall" },
+  // North partition flanking the Blast Door (doorway x: 6.7 .. 10.5)
+  { x0: 2.0, x1: 6.7, z0: -2.9, z1: -2.3, h: 3.3, label: "wall" },
+  { x0: 10.5, x1: 19.6, z0: -2.9, z1: -2.3, h: 3.3, label: "wall" },
 ];
 
 export type FactorySnapshot = {
@@ -122,6 +122,7 @@ export type FactorySnapshot = {
   crates: CrateState[];
   shake: number;
   hint: string;
+  zone: string;
   hintTarget: Vec2 | null;
   nearPrompt: string | null;
   steps: { label: string; done: boolean; bonus?: boolean }[];
@@ -243,9 +244,10 @@ export class FactorySim {
   fullReset() {
     this.echoes = [];
     this.crates = [
-      { id: 0, x: -5.4, z: 4.4, homeX: -5.4, homeZ: 4.4 },
-      { id: 1, x: 1.8, z: 5.4, homeX: 1.8, homeZ: 5.4 },
-      { id: 2, x: -7.6, z: -1.8, homeX: -7.6, homeZ: -1.8 },
+      { id: 0, x: -6.8, z: 6.2, homeX: -6.8, homeZ: 6.2 },
+      { id: 1, x: 2.4, z: 6.8, homeX: 2.4, homeZ: 6.8 },
+      { id: 2, x: -9.8, z: -2.0, homeX: -9.8, homeZ: -2.0 },
+      { id: 3, x: -13.6, z: 0.4, homeX: -13.6, homeZ: 0.4 },
     ];
     this.resetLoop(false);
   }
@@ -609,7 +611,7 @@ export class FactorySim {
         walking: this.walking,
         holding: this.holding,
       });
-      if (this.time - this.recStart >= 14) {
+      if (this.time - this.recStart >= 22) {
         this.commitRecordingAndRewind();
         return;
       }
@@ -774,34 +776,34 @@ export class FactorySim {
 
     if (this.recording) {
       return {
-        text: "Recording Echo — stand on Valve A (or Plate), then press R to rewind!",
+        text: this.valveOpen ? "Commit your Echo." : "Stand at the valve, then press R.",
         target: this.valveOpen ? SPOTS.plateB : SPOTS.valveA,
         prompt,
       };
     }
     if (!this.breakerOn) {
       return {
-        text: "1. Walk NW around the Boiler and pull the Power Breaker (E).",
+        text: "Wake the breaker.",
         target: SPOTS.breaker,
         prompt,
       };
     }
     if (!this.plateActive) {
       return {
-        text: "2. Push a Steel Crate onto Plate B to open the Blast Door.",
+        text: "Weigh down the plate.",
         target: SPOTS.plateB,
         prompt,
       };
     }
     if (!this.valveOpen) {
       return {
-        text: "3. Vent Valve A with an Echo (R), or sprint carefully under the Press!",
+        text: "Hold the valve with an Echo.",
         target: SPOTS.valveA,
         prompt,
       };
     }
     return {
-      text: "4. Rush through the Blast Door and pull the Gantry Switch (E)!",
+      text: "Release the worker.",
       target: SPOTS.gateSwitch,
       prompt,
     };
@@ -809,6 +811,19 @@ export class FactorySim {
 
   snapshot(): FactorySnapshot {
     const h = this.getHint();
+    const zone = this.onMezzanine
+      ? "UPPER MEZZANINE"
+      : this.z < -2.6
+        ? this.x < -2.0
+          ? "TURBINE HALL"
+          : "GANTRY BAY"
+        : this.x > 4.6
+          ? "STAMPING ALLEY"
+          : this.x < -7.5
+            ? this.z > 3.5
+              ? "VALVE COURT"
+              : "RECEIVING DOCK"
+            : "BOILER CORE";
     return {
       time: this.time,
       x: this.x,
@@ -836,6 +851,7 @@ export class FactorySim {
       crates: this.crates.map((c) => ({ ...c })),
       shake: this.shake,
       hint: h.text,
+      zone,
       hintTarget: h.target,
       nearPrompt: h.prompt,
       steps: [

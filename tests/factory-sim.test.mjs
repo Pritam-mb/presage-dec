@@ -11,8 +11,8 @@ test("factory sim: player moves in 3D X/Z and collides cleanly with walls", () =
   for (let i = 0; i < 10; i++) sim.step(0.05, 0, -1, 1);
   assert(sim.z < startZ - 1.5, "should move north");
   // Cannot walk out of bounds
-  for (let i = 0; i < 100; i++) sim.step(0.05, -1, 0, 1);
-  assert(sim.x >= -14.25, "clamped inside west wall");
+  for (let i = 0; i < 120; i++) sim.step(0.05, -1, 0, 1);
+  assert(sim.x >= -18.85, "clamped inside west wall");
 });
 
 test("factory sim: pushing crate onto Plate B opens Blast Door", () => {
