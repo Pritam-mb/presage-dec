@@ -1,7 +1,8 @@
-import { Adventure, echoAt, machines, stations } from "./adventure.ts";
+import { Adventure, echoAt, failures, machines, stations } from "./adventure.ts";
 import type { Difficulty } from "./adventure.ts";
 import { inspectModel } from "./inspection.ts";
-import { PaperFoundry, paperEnding } from "./paper-foundry.ts";
+import { Inspector3D } from "./three/inspector3d.ts";
+import { FoundryWorld3D, renderThreeHistories3D } from "./three/world3d.ts";
 
 import type { Phase } from "./signal.ts";
 import type { Sound } from "./audio.ts";
@@ -36,7 +37,7 @@ export function installAdventure(
   let previousLift = 0,
     previousPress = 1,
     previousStep = 0;
-  let world: PaperFoundry | undefined,
+  let world: FoundryWorld3D | undefined,
     facing = 1,
     elapsed = 0,
     low = false,
@@ -63,7 +64,7 @@ export function installAdventure(
   }
   window.addEventListener("beforeunload", () => {
     world?.dispose();
-
+    inspector3d?.dispose();
   });
 
   let painted = 0,
@@ -79,13 +80,75 @@ export function installAdventure(
   const range = $("model-time") as HTMLInputElement,
     endSlider = $("end-time") as HTMLInputElement;
 
+  let inspector3d: Inspector3D | undefined;
+  let inspectorTried = false;
+  function ensureInspector() {
+    if (inspectorTried) return inspector3d;
+    inspectorTried = true;
+    try {
+      inspector3d = new Inspector3D(
+        canvas,
+        (label) => {
+          $("model-part-label").textContent =
+            label || "Drag to orbit · Scroll to zoom · Click parts or cover";
+        },
+        (role) => {
+          if (role === "cover") $("cover").click();
+          else if (role === "clue") $("sample-clue").click();
+        },
+      );
+    } catch {
+      inspector3d = undefined;
+    }
+    return inspector3d;
+  }
+
   function message(t: string) {
     game.message = t;
   }
 
+  function updateInspectSteps(t: number) {
+    const needAngle =
+      game.difficulty === "Story" ||
+      Math.cos(angle) < (game.difficulty === "Expert" ? -0.55 : 0.2);
+    const minT = failures[part] ?? 0;
+    const afterFailure = t >= minT;
+    const steps: [boolean, string][] = [
+      [opened, opened ? "Cover open" : "1. Remove cover"],
+      [needAngle, needAngle ? "Back visible" : "2. Rotate to back"],
+      [
+        afterFailure,
+        afterFailure
+          ? "Ready · click Examine detail"
+          : "3. Scrub ≥ " + seconds(minT),
+      ],
+    ];
+    $("inspect-steps").innerHTML = steps
+      .map(
+        ([done, label]) =>
+          `<span class="${done ? "ok" : ""}">${done ? "✓ " : ""}${label}</span>`,
+      )
+      .join("");
+  }
+
   function model() {
     const t = +range.value / 1000;
-    inspectModel(canvas,part,t,angle,tilt,zoom,opened,game.crossedWiring);
+    const i3d = ensureInspector();
+    if (i3d) {
+      i3d.render(part, t, angle, tilt, zoom, opened, game.crossedWiring);
+    } else {
+      inspectModel(
+        canvas,
+        part,
+        t,
+        angle,
+        tilt,
+        zoom,
+        opened,
+        game.crossedWiring,
+      );
+    }
+    updateInspectSteps(t);
     $("model-clock").textContent = seconds(t);
     $("cover").textContent = opened ? "Replace cover" : "Remove cover";
   }
@@ -173,7 +236,18 @@ export function installAdventure(
       audio.play("finish");
       return;
     }
-    world ??= new PaperFoundry($("ad-stage"));
+    if (!world) {
+      try {
+        world = new FoundryWorld3D($("ad-stage"), navigate);
+      } catch {
+        active = false;
+        stop();
+        $("landing").hidden = false;
+        $("expedition").hidden = true;
+        $("ad-start").textContent = "3D unavailable · check WebGL";
+        return;
+      }
+    }
     for (const i of game.available) {
       const btn = document.createElement("button");
       btn.dataset.station = String(i);
@@ -429,12 +503,178 @@ export function installAdventure(
     replay = !replay;
   };
 
+  let lastStepsKey = "";
+  function renderSteps() {
+    let items: [boolean, string][] = [];
+    if (game.act === 1) {
+      const needed = game.difficulty === "Story" ? 2 : 3;
+      items = [
+        [
+          game.evidence.size >= needed,
+          `Inspect mechanisms (${game.evidence.size}/${needed})`,
+        ],
+        [game.component, "Take spare keeper (Parts cabinet)"],
+        [
+          game.repair >= 0,
+          game.repair >= 0
+            ? "Advance to test repair"
+            : "Rewind < 0.58 s & fix root cause",
+        ],
+      ];
+    } else if (game.act === 2) {
+      if (game.local) {
+        items = [
+          [game.lift >= 0.5, `1 · Advance Lift (${Math.round(game.lift * 100)}%)`],
+          [
+            game.press === 0,
+            `2 · Rewind Press (${Math.round(game.press * 100)}%)`,
+          ],
+          [game.lift >= 1, "1 · Advance Lift to 100%"],
+        ];
+      } else {
+        items = [
+          [
+            game.echo.length > 1 && !game.recording,
+            game.recording
+              ? "Open valve, advance & commit"
+              : "Record Echo at Bypass valve",
+          ],
+          [
+            game.difficulty === "Story" || game.inspectedRoute,
+            "Rewind & inspect Distributor back",
+          ],
+          [
+            game.aboard,
+            "Board Transfer latch during Echo",
+          ],
+        ];
+      }
+    } else if (game.act === 3) {
+      items = [
+        [game.isolated, "Isolate Bypass valve with Echo"],
+        [
+          game.inspectedRoute && !!game.route,
+          "Trace & route Distributor safely",
+        ],
+        [
+          game.gate,
+          game.gate
+            ? "Advance to save both workers"
+            : "Climb & pull Release gate",
+        ],
+      ];
+    }
+    const key = items.map(([d, t]) => (d ? "1" : "0") + t).join("|");
+    if (key === lastStepsKey) return;
+    lastStepsKey = key;
+    let firstPending = true;
+    $("ad-steps").innerHTML = items
+      .map(([done, text]) => {
+        const current = !done && firstPending;
+        if (current) firstPending = false;
+        return `<li class="${done ? "done" : current ? "now" : ""}">${done ? "✓" : current ? "→" : "·"} ${text}</li>`;
+      })
+      .join("");
+  }
+
+  function isNextStation(i: number) {
+    if (game.act === 1) {
+      const needed = game.difficulty === "Story" ? 2 : 3;
+      if (game.evidence.size < needed) return i < 3 && !game.evidence.has(i);
+      if (!game.component) return i === 3;
+      return i < 3 && game.repair < 0;
+    }
+    if (game.act === 2 && !game.local) {
+      if (!game.echo.length || game.recording) return i === 4;
+      if (game.difficulty !== "Story" && !game.inspectedRoute) return i === 6;
+      return i === 5;
+    }
+    if (game.act === 3) {
+      if (!game.isolated) return i === 4;
+      if (!game.inspectedRoute || !game.route) return i === 6;
+      return i === 7;
+    }
+    return false;
+  }
+
+  function renderRibbon(
+    live: boolean,
+    ready: boolean,
+    phase: Phase,
+    points?: { t: number; y: number }[],
+    threshold?: number,
+  ) {
+    const c = $("breath-ribbon") as HTMLCanvasElement;
+    const g = c.getContext("2d");
+    if (!g) return;
+    const w = c.width,
+      h = c.height;
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = "#ffffff26";
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(0, h / 2);
+    g.lineTo(w, h / 2);
+    g.stroke();
+
+    if (live && points && points.length > 1 && ready) {
+      const slice = points.slice(-48);
+      const ys = slice.map((p) => p.y);
+      const min = Math.min(...ys),
+        max = Math.max(...ys);
+      const span = Math.max(max - min, (threshold || 0.01) * 4, 0.001);
+      g.strokeStyle =
+        phase === "inhale"
+          ? "#5be7f0"
+          : phase === "exhale"
+            ? "#ffca6e"
+            : "#9db4ba";
+      g.lineWidth = 2;
+      g.beginPath();
+      slice.forEach((p, idx) => {
+        const x = (idx / Math.max(1, slice.length - 1)) * (w - 6) + 3;
+        const y = h - 4 - ((p.y - min) / span) * (h - 8);
+        if (idx === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      });
+      g.stroke();
+      return;
+    }
+    if (live && !ready) {
+      g.strokeStyle = "#8a9194";
+      g.setLineDash([4, 4]);
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(4, h / 2);
+      g.lineTo(w - 4, h / 2);
+      g.stroke();
+      g.setLineDash([]);
+      return;
+    }
+    // Keyboard mode: subtle live directional pulse showing clock flow.
+    const dir = game.direction;
+    g.strokeStyle =
+      dir < 0 ? "#5be7f0" : dir > 0 ? "#ffca6e" : "#89a0a6";
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let x = 3; x < w - 3; x += 3) {
+      const phaseShift = elapsed * 0.008 * (dir || 0);
+      const amp = dir ? 7 : 1.5;
+      const y = h / 2 + Math.sin(x * 0.14 - phaseShift) * amp;
+      if (x === 3) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
   function frame(
     dt: number,
     live: boolean,
     ready: boolean,
     phase: Phase,
     motion: boolean,
+    signalPoints?: { t: number; y: number }[],
+    threshold?: number,
   ) {
     if (!active) return;
     liveMode = live;
@@ -497,8 +737,8 @@ export function installAdventure(
         endTime = (endTime + dt / 6500) % 1;
       endSlider.value = String(endTime * 1000);
       $("end-play").textContent = replay ? "Pause replay" : "Play replay";
-      paperEnding(
-        $("finale-view"),
+      renderThreeHistories3D(
+        $("finale-view") as HTMLCanvasElement,
         endTime,
         game.synced &&
           game.gate &&
@@ -507,6 +747,11 @@ export function installAdventure(
       );
       return;
     }
+    const signalLost = live && !ready;
+    $("expedition").classList.toggle("signal-lost", signalLost);
+    $("ad-signal-lost").hidden = !signalLost;
+    renderSteps();
+    renderRibbon(live, ready, phase, signalPoints, threshold);
     const ghost = echoAt(game.echo, game.time);
     const visible =
       !!ghost && game.echoRewound && game.time <= (game.echo.at(-1)?.t ?? 0);
@@ -568,12 +813,12 @@ export function installAdventure(
             clamp(pos.y + offset * 52, 135, $("ad-stage").clientHeight - 140) +
             "px";
           btn.classList.toggle("near", game.closest === i);
-          btn.classList.toggle(
-            "done",
+          const done =
             game.evidence.has(i) ||
-              (i === 3 && game.component) ||
-              (i === 6 && game.inspectedRoute),
-          );
+            (i === 3 && game.component) ||
+            (i === 6 && game.inspectedRoute);
+          btn.classList.toggle("done", done);
+          btn.classList.toggle("next-step", !done && isNextStation(i));
           btn.hidden = game.local;
         });
     }

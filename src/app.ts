@@ -589,6 +589,8 @@ function frame(ms: number) {
       ready,
       cam.signal.phase,
       motion,
+      cam.signal.points,
+      cam.signal.threshold,
     );
     last = ms;
     requestAnimationFrame(frame);
