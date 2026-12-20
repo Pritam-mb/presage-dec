@@ -1,5 +1,84 @@
 # Verification log
 
+The environment below describes the 13 December physical camera session. Rows from other sessions carry their own dates. An unrecorded measurement is listed as `not measured`.
+
+## Environment
+
+| Field | Value |
+|---|---|
+| Date and time (IST) | Session logged 13 December 2026. IST time: not measured |
+| Machine and OS | Apple Silicon Mac, macOS 27.0.1 arm64 |
+| Node and Electron versions | Node 22.23.4, Electron 43.8.1 |
+| `@smartspectra/node-sdk` version | 3.5.0 |
+| Camera route | not measured |
+| Resolution requested, delivered FPS | not measured |
+| Lighting and posture notes | Lighting and posture: not measured. The SDK reported face too low, chest outside frame, and face too high during capture. |
+| Commit hash | not measured |
+
+## Account and SDK readiness
+
+| Check | Result |
+|---|---|
+| Presage dashboard shows active key, plan and credits | not measured |
+| Official Node example reached stable breathing? | Windows, 14 December: the official device-readiness example returned `blocked`. Time to first stable sample in the streaming example: not measured. |
+| Usage-verification errors seen? | Yes, on Windows on 14 December. The log summary records usage verification status code 0. Exact SDK line: not measured. |
+
+## Ten-breath trial (20 manual onset marks)
+
+| Measure | Value |
+|---|---|
+| Samples saved | not measured |
+| Samples marked stable | not measured |
+| Marked onsets detected | not measured |
+| Median delay, mark to detection (ms) | not measured |
+| Range of delay (ms) | not measured |
+| Note | Manual marks include human reaction time. The separate Mac diagnostic observed eight distinct upper-trace timestamps and zero stable samples. |
+
+## Live play
+
+| Run | What was tested | Result | Notes |
+|---|---|---|---|
+| 1 | Calibration (2 points) | Did not reach calibration | 13 December Mac diagnostic |
+| 2 | Foundry rescue by breath | not measured | |
+| 3 | Foundry rescue by breath | not measured | |
+| 4 | Foundry rescue by breath | not measured | |
+| 5 | Chapter I inspect, rewind, repair by breath | not measured | |
+| 6 | Chapter II Echo by breath | not measured | |
+
+## Signal-lost behavior
+
+| Test | Result |
+|---|---|
+| Cover the camera briefly: world freezes, no random movement | not measured |
+| Return: control resumes only after readiness | not measured |
+
+## Automated tests
+
+| Command | Result | Note |
+|---|---|---|
+| `npm test` | 24 tests passed, Windows, 19 December | Synthetic fixtures, not live verification |
+| `npm run test:adventure` | Full adventure walkthrough passed, Mac, 14 December | Keyboard route on Standard difficulty |
+
+## Privacy checks
+
+| Check | Result |
+|---|---|
+| No frames written to disk (searched the code and the output folders) | The 13 December session log records no imagery or raw measurements saved. Full code and output-folder audit: not measured. |
+| SDK telemetry setting in code (file and line) | `enableTelemetry: false` in [src/camera.ts, line 130](../src/camera.ts#L130) |
+| Metric sets requested from the SDK | not measured. The game reads the breathing upper trace and rate in [src/camera.ts](../src/camera.ts#L178). |
+| Network traffic audited? | No audit recorded. |
+| `.env` ignored, no key in tree or history | Confirmed `.env` matches `.gitignore` line 3 with `git check-ignore -v .env`. Key scan of tree and history: not measured. |
+
+## Raw clip
+
+| Field | Value |
+|---|---|
+| File name and length | not measured |
+| Shows player, game and breath state together? | not measured |
+| Uncut live segment length | not measured |
+
+## Earlier session records
+
 **19 December 2026 · Press hall.** Windows build and 24 automated tests passed. A keyboard walkthrough in headless Edge at 1280×720 checked the blocked crossing, R retry, opening and cancelling camera setup, raising and parking the press, walking to the exit, and loading the Echo lift. A second run at 1366×768 played the short route through the recorded Echo, lift, gate rescue, finale and replay. Both runs used keyboard input. Physical Iriun control, capture latency and first-time player comprehension are pending.
 
 **13 December 2026** · macOS 27.0.1 arm64 · Node 22.23.4 · Electron 43.8.1 · SmartSpectra 3.5.0

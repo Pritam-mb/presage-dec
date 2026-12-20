@@ -45,7 +45,7 @@ const assert = require("node:assert/strict");
     }
     await click("ad-start");
     await run(1500);
-    await page.waitForSelector('[data-rig="loaded"]');
+    await page.waitForSelector('#ad-stage .paper-scene');
     await shot("fracture");
     for (const i of [0, 1, 2]) await collect(i);
     await visit(3);

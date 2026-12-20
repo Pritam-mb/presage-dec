@@ -1154,3 +1154,23 @@ button:active {
 .mission-extras{position:relative}
 .mission-extras summary{cursor:pointer;padding:10px 14px}
 .mission-extras>div{position:absolute;bottom:100%;right:0;z-index:3;padding:8px;display:grid;gap:6px;min-width:190px;background:#fafaf8;border:1px solid #ccc;border-radius:14px}
+/* The playable adventure uses the same paper, ink and illustrated stage as the title. */
+#expedition {background:#fafaf8;color:#191b1c;filter:grayscale(1)}
+#expedition .ad-top {height:64px;background:#fafaf8;border-bottom:1px solid #2222;padding-inline:4%}
+#expedition #ad-stage {top:64px;bottom:115px;background:#fafaf8}
+.paper-scene {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#expedition #ad-stage::after {display:none}
+#expedition .ad-overlay-title {left:4%;top:calc(64px + 3%);background:radial-gradient(ellipse at left,#fafaf8ee,transparent 95%);text-shadow:none}
+#expedition .ad-overlay-title p,#chapter,#ad-objective,#ad-instructions {color:#252627;text-shadow:none}
+#expedition button,#expedition .ad-top button,#expedition #ad-stop,#expedition #record-echo,#expedition select {color:#202122;background:#fafaf8ed;border:1px solid #2224;box-shadow:none}
+#expedition button:hover,#expedition button:focus-visible,#expedition button[aria-pressed=true],#expedition [data-station].near {color:white;background:#202122;box-shadow:none;outline-color:#232424}
+#expedition [data-station]::before {color:inherit}
+#expedition [data-station]::after {background:#252626}
+#expedition .ad-footer {background:#fafaf8;border-top:1px solid #2222;padding:14px 4vw}
+#ad-rail {background:#d4d4d1}#ad-rail-fill,#ad-rail-needle {background:#202122;box-shadow:none}
+#ad-clock {bottom:8px;background:#fafaf8ed;color:#191b1c;border:1px solid #2223}
+#echo-view {display:none!important}
+#ending {background:#fafaf8;color:#171818}
+#finale-view {display:flex;gap:3px;border-block:1px solid #ccc}
+#finale-view svg {width:33.333%;height:100%;min-width:0}
+#machine-dialog,#notebook-dialog,#ad-options,#crusher-room,#setup {filter:grayscale(1)}

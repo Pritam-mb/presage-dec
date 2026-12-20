@@ -1,8 +1,7 @@
 import { Adventure, echoAt, machines, stations } from "./adventure.ts";
 import type { Difficulty } from "./adventure.ts";
 import { inspectModel } from "./inspection.ts";
-import { Inspector3D } from "./three/inspector3d.ts";
-import { FoundryWorld3D, renderThreeHistories3D } from "./three/world3d.ts";
+import { PaperFoundry, paperEnding } from "./paper-foundry.ts";
 
 import type { Phase } from "./signal.ts";
 import type { Sound } from "./audio.ts";
@@ -37,7 +36,7 @@ export function installAdventure(
   let previousLift = 0,
     previousPress = 1,
     previousStep = 0;
-  let world: FoundryWorld3D | undefined,
+  let world: PaperFoundry | undefined,
     facing = 1,
     elapsed = 0,
     low = false,
@@ -64,7 +63,7 @@ export function installAdventure(
   }
   window.addEventListener("beforeunload", () => {
     world?.dispose();
-    inspector3d?.dispose();
+
   });
 
   let painted = 0,
@@ -80,50 +79,13 @@ export function installAdventure(
   const range = $("model-time") as HTMLInputElement,
     endSlider = $("end-time") as HTMLInputElement;
 
-  let inspector3d: Inspector3D | undefined;
-  let inspectorTried = false;
-  function ensureInspector() {
-    if (inspectorTried) return inspector3d;
-    inspectorTried = true;
-    try {
-      inspector3d = new Inspector3D(
-        canvas,
-        (label) => {
-          $("model-part-label").textContent =
-            label || "Drag to orbit · Scroll to zoom · Click parts or cover";
-        },
-        (role) => {
-          if (role === "cover") $("cover").click();
-          else if (role === "clue") $("sample-clue").click();
-        },
-      );
-    } catch {
-      inspector3d = undefined;
-    }
-    return inspector3d;
-  }
-
   function message(t: string) {
     game.message = t;
   }
 
   function model() {
     const t = +range.value / 1000;
-    const i3d = ensureInspector();
-    if (i3d) {
-      i3d.render(part, t, angle, tilt, zoom, opened, game.crossedWiring);
-    } else {
-      inspectModel(
-        canvas,
-        part,
-        t,
-        angle,
-        tilt,
-        zoom,
-        opened,
-        game.crossedWiring,
-      );
-    }
+    inspectModel(canvas,part,t,angle,tilt,zoom,opened,game.crossedWiring);
     $("model-clock").textContent = seconds(t);
     $("cover").textContent = opened ? "Replace cover" : "Remove cover";
   }
@@ -211,18 +173,7 @@ export function installAdventure(
       audio.play("finish");
       return;
     }
-    if (!world) {
-      try {
-        world = new FoundryWorld3D($("ad-stage"), navigate);
-      } catch {
-        active = false;
-        stop();
-        $("landing").hidden = false;
-        $("expedition").hidden = true;
-        $("ad-start").textContent = "3D unavailable · check WebGL";
-        return;
-      }
-    }
+    world ??= new PaperFoundry($("ad-stage"));
     for (const i of game.available) {
       const btn = document.createElement("button");
       btn.dataset.station = String(i);
@@ -546,8 +497,8 @@ export function installAdventure(
         endTime = (endTime + dt / 6500) % 1;
       endSlider.value = String(endTime * 1000);
       $("end-play").textContent = replay ? "Pause replay" : "Play replay";
-      renderThreeHistories3D(
-        $("finale-view") as HTMLCanvasElement,
+      paperEnding(
+        $("finale-view"),
         endTime,
         game.synced &&
           game.gate &&
