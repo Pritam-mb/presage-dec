@@ -1,4 +1,5 @@
-import {installPressProof} from "./press-proof.ts";
+import { installPressProof } from "./press-proof.ts";
+import { installFactoryFloor } from "./factory-ui.ts";
 import { readModel, type Model } from "./ml/breath-inference.ts";
 import { installAdventure } from "./adventure-ui.ts";
 import { installCrusher } from "./crusher.ts";
@@ -314,7 +315,7 @@ $("start").onclick = () => {
     (p, t) => {
       if(proof.active)return;
       if (shiftGame.active) { shiftGame.edge(p,cam.signal.ready(Date.now())); return; }
-      if (crusher.active || ferry.active) return;
+      if (crusher.active || ferry.active || factory.active) return;
       if (adventure.active) {
         adventure.edge(p, t);
         return;
@@ -528,6 +529,11 @@ function diagnostic(now: number) {
   return ready;
 }
 
+const factory = installFactoryFloor(
+  () => $("camera").click(),
+  keyboard,
+  audio,
+);
 const adventure = installAdventure(
   () => {
     room.switch("live");
@@ -578,6 +584,20 @@ function frame(ms: number) {
   if (crusher.active || ferry.active) {
     const currentRoom = ferry.active ? ferry : crusher;
     currentRoom.frame(Math.max(0, Math.min(ms - last, 80)), live, ready, cam.signal.phase);
+    last = ms;
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (factory.active) {
+    factory.frame(
+      Math.max(0, Math.min(ms - last, 80)),
+      live,
+      ready,
+      cam.signal.phase,
+      motion,
+      cam.signal.points,
+      cam.signal.threshold,
+    );
     last = ms;
     requestAnimationFrame(frame);
     return;

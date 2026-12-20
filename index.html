@@ -94,10 +94,79 @@
       </footer>
       <nav class="foundry-launch" aria-label="Choose a rescue">
         <div class="launch-rail" aria-hidden="true"></div>
-        <div class="launch-row"><div><small>CHAPTER I</small><h2>The Fracture</h2></div>
-          <div class="tools"><details class="mission-extras"><summary>Extras</summary><div><button id="rooms-start">Short rescue</button><button id="proof-start" hidden>Try the 3D Press Hall</button></div></details>
-          <button id="ad-start">Investigate the accident</button></div></div>
+        <div class="launch-row"><div><small>NEW 3D EDITION</small><h2>Deck 04 · The Foundry</h2></div>
+          <div class="tools"><details class="mission-extras"><summary>More modes</summary><div><button id="ad-start">Investigate the accident</button><button id="rooms-start">Short rescue</button><button id="proof-start" hidden>Try the 3D Press Hall</button></div></details>
+          <button id="factory-start">▶ Play Deck 04 (3D)</button></div></div>
       </nav>
+    </div>
+
+    <!-- DECK 04: FULL 3D ISOMETRIC FACTORY FLOOR WITH 20s LOOP & ECHO -->
+    <div id="factory-room" hidden>
+      <div id="factory-stage"></div>
+      <div id="factory-signal-lost" hidden>SIGNAL LOST &nbsp; · &nbsp; TIME FROZEN</div>
+
+      <header class="factory-hud-top">
+        <div class="factory-status-card">
+          <div class="factory-meta">
+            <small id="factory-mode">DECK 04 · 3D FOUNDRY</small>
+            <strong id="factory-timer">30.0 s</strong>
+          </div>
+          <p id="factory-hint" role="status"></p>
+          <ul id="factory-steps" aria-label="System checklist"></ul>
+        </div>
+
+        <div class="factory-right">
+          <canvas
+            id="factory-map"
+            width="176"
+            height="112"
+            title="Click or press M / Tab to expand map"
+            aria-label="Deck 04 factory minimap"
+          ></canvas>
+          <div class="factory-top-btns">
+            <button id="factory-theme" title="Toggle Bright / Dark mode (T)">☀ Bright</button>
+            <button id="factory-stop" hidden>Stop cam</button>
+            <button id="factory-camera">◉ Breath</button>
+            <button id="factory-reset" title="Reset loop (F)">Reset</button>
+            <button id="factory-exit">Exit</button>
+          </div>
+        </div>
+      </header>
+
+      <div id="factory-prompt" hidden></div>
+
+      <div id="factory-banner" hidden>
+        <h2 id="factory-banner-title"></h2>
+        <p id="factory-banner-sub"></p>
+        <div class="tools">
+          <button id="factory-replay">Play again (F)</button>
+        </div>
+      </div>
+
+      <footer class="factory-hud-bottom">
+        <div class="factory-timeline">
+          <div id="factory-echo-0" class="factory-echo-bar cyan" hidden></div>
+          <div id="factory-echo-1" class="factory-echo-bar amber" hidden></div>
+          <div id="factory-rail-fill"></div>
+        </div>
+        <div class="factory-controls">
+          <div class="factory-keys">
+            <span><kbd>WASD</kbd> Move</span>
+            <span><kbd>E</kbd> Use</span>
+            <span><kbd>R</kbd> Echo</span>
+            <span><kbd>Q</kbd> Rewind</span>
+            <span><kbd>M</kbd> Map</span>
+            <span><kbd>T</kbd> Light</span>
+          </div>
+          <div class="tools">
+            <canvas id="factory-ribbon" width="110" height="24" aria-label="Live breathing trace"></canvas>
+            <button id="factory-use">Use (E)</button>
+            <button id="factory-echo">Record Echo (R)</button>
+            <button id="factory-clear-echo" hidden>Clear Echoes</button>
+            <button id="factory-rewind">◀ Rewind (Q)</button>
+          </div>
+        </div>
+      </footer>
     </div>
 
     <div id="aftershift" hidden>
